@@ -137,22 +137,28 @@ async function handleIpn(request, env) {
   const found = await supabaseRequest(env, query);
   const payment = Array.isArray(found.data) ? found.data[0] : null;
   if (!payment) return new Response("Unknown payment", { status: 404 });
-  await supabaseRequest(env, "/rest/v1/nvg_payments?payment_id=eq." + encodeURIComponent(paymentId), {
-    method: "PATCH", headers: { Prefer: "return=minimal" },
-    body: JSON.stringify({ payment_status: status, updated_at: new Date().toISOString() })
-  });
   if (status === "finished" && !payment.credited_at) {
     const amountMatches = Math.abs(Number(body.price_amount) - Number(payment.amount_usd)) < 0.005;
+    const priceCurrencyMatches = String(body.price_currency || "").toLowerCase() === "usd";
     const currencyMatches = String(body.pay_currency || "").toLowerCase() === payment.pay_currency;
     const paid = Number(body.actually_paid);
     const expectedCrypto = Number(payment.pay_amount);
     const paidEnough = Number.isFinite(paid) && Number.isFinite(expectedCrypto) && paid + Math.max(0.00000001, expectedCrypto * 0.0001) >= expectedCrypto;
-    if (!amountMatches || !currencyMatches || !paidEnough) {
+    if (!amountMatches || !priceCurrencyMatches || !currencyMatches || !paidEnough) {
+      await supabaseRequest(env, "/rest/v1/nvg_payments?payment_id=eq." + encodeURIComponent(paymentId), {
+        method: "PATCH", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ payment_status: "verification_failed", updated_at: new Date().toISOString() })
+      });
       return new Response("Payment details did not match the stored invoice", { status: 422 });
     }
     await supabaseRequest(env, "/rest/v1/rpc/nvg_apply_deposit_credit", {
       method: "POST",
       body: JSON.stringify({ p_payment_id: paymentId, p_order_id: orderId, p_amount_usd: Number(payment.amount_usd) })
+    });
+  } else {
+    await supabaseRequest(env, "/rest/v1/nvg_payments?payment_id=eq." + encodeURIComponent(paymentId), {
+      method: "PATCH", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ payment_status: status, updated_at: new Date().toISOString() })
     });
   }
   return new Response("OK", { status: 200 });
