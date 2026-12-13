@@ -12,7 +12,16 @@ Set these as Cloudflare Worker secrets for `nvg-payments-api`:
 
 Non-secret variables are in `wrangler.toml`.
 
-## Deploy
+## Configure GitHub Actions deployment
+
+After merging this branch into `main`, add these GitHub repository Actions secrets:
+
+- `CLOUDFLARE_API_TOKEN` (Cloudflare API token with permission to edit Workers Scripts for this account)
+- `CLOUDFLARE_ACCOUNT_ID`
+
+The workflow deploys this Worker when `worker.js` or `wrangler.toml` changes on `main`, or when manually started from the Actions tab.
+
+## Deploy manually
 
 From this directory, run:
 
