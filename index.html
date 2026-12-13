@@ -1341,10 +1341,10 @@ input:checked + .slider:before {
   <!-- WITHDRAW TAB -->
   <div id="with" class="card hidden">
     <div class="row">
-      <h3 style="margin:0">💸 Automatic Profit Withdrawal</h3>
-      <span id="withAutoBadge" class="badge-status badge-ok">AUTO PAYOUT</span>
+      <h3 style="margin:0">💸 Profit Withdrawal</h3>
+      <span id="withAutoBadge" class="badge-status badge-warn">NOT ENABLED</span>
     </div>
-    <p class="notice">Principal stays locked in active contracts. Accumulated profits can be withdrawn automatically (Min: <b>$1.00 USDT</b>).</p>
+    <p class="notice">Principal stays locked in active contracts. Withdrawal requests are temporarily unavailable while secure NOWPayments Mass Payouts and 2FA are configured.</p>
     <label>Network</label>
     <select id="withdrawNetwork">
       <option value="TRC20">USDT TRC20</option>
@@ -1354,7 +1354,7 @@ input:checked + .slider:before {
     <input id="withdrawAddress" placeholder="Enter your TRC20 or BEP20 address">
     <label>Profit Amount (USDT)</label>
     <input id="withdrawAmount" type="number" min="1" step="0.01" placeholder="Minimum $1.00">
-    <button class="btn" onclick="requestProfitWithdrawal()">SUBMIT AUTOMATIC WITHDRAWAL</button>
+    <button class="btn" onclick="requestProfitWithdrawal()">REQUEST WITHDRAWAL</button>
   </div>
 
   <!-- HISTORY TAB -->
@@ -1815,6 +1815,7 @@ input:checked + .slider:before {
    ========================================================= */
 const ADMIN_EMAIL = 'misterabout2@gmail.com';
 const MIN_DEPOSIT_USDT = 10;
+const PAYMENT_API_BASE = 'https://nvg-payments-api.misterabout2.workers.dev';
 
 // Configured Supabase credentials (kept internal in code)
 const DEFAULT_SUPABASE_URL = 'https://plpxwxombkoxonpgainp.supabase.co';
@@ -2185,7 +2186,7 @@ async function savePaymentApiConfig() {
 async function refreshPaymentBackendStatus() {
   const badge = document.getElementById('adminApiStatusBadge');
   try {
-    const response = await fetch('/api/health');
+    const response = await fetch(`${PAYMENT_API_BASE}/api/health`);
     const data = await response.json();
     const ready = response.ok && data.nowpaymentsConfigured;
     if (badge) {
@@ -2193,7 +2194,7 @@ async function refreshPaymentBackendStatus() {
       badge.textContent = ready ? '● NOWPayments SERVER CONFIGURED' : 'SERVER SETUP REQUIRED';
     }
     const webhook = document.getElementById('webhookUrlDisplay');
-    if (webhook) webhook.textContent = `${location.origin}/api/nowpayments/ipn`;
+    if (webhook) webhook.textContent = `${PAYMENT_API_BASE}/api/nowpayments/ipn`;
     return ready;
   } catch (e) {
     if (badge) { badge.className = 'badge-status badge-warn'; badge.textContent = 'BACKEND OFFLINE'; }
@@ -2254,7 +2255,7 @@ async function processDeposit() {
   invoiceBox.classList.remove('hidden');
   invoiceBox.textContent = 'Connecting securely to NOWPayments…';
   try {
-    const response = await fetch('/api/payments/create', {
+    const response = await fetch(`${PAYMENT_API_BASE}/api/payments/create`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
       body: JSON.stringify({ amount, network: networkLabel.includes('TRC20') ? 'TRC20' : 'BEP20' })
@@ -2622,7 +2623,7 @@ async function refreshAdminStats() {
   }
   try {
     const { data: { session } } = await supabaseClient.auth.getSession();
-    const response = await fetch('/api/admin/stats', { headers: { Authorization: `Bearer ${session?.access_token || ''}` } });
+    const response = await fetch(`${PAYMENT_API_BASE}/api/admin/stats`, { headers: { Authorization: `Bearer ${session?.access_token || ''}` } });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Server statistics unavailable.');
     put('adminLocalTransactions', `${data.completedDeposits} completed deposits`);
