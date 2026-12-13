@@ -1,0 +1,10 @@
+name = "nvg-payments-api"
+main = "worker.js"
+compatibility_date = "2026-12-13"
+workers_dev = true
+
+[vars]
+SUPABASE_URL = "https://plpxwxombkoxonpgainp.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_uxELnALWw6b3yBJvI2WnJw_2kPlao2S"
+APP_ORIGIN = "https://nvgmining-com.misterabout2.workers.dev"
+WORKER_BASE_URL = "https://nvg-payments-api.misterabout2.workers.dev"
