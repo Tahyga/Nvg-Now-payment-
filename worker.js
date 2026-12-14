@@ -1,0 +1,206 @@
+const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" };
+const ALLOWED_CURRENCIES = { TRC20: "usdttrc20", BEP20: "usdtbsc" };
+const MIN_DEPOSIT = 10;
+
+function json(data, status = 200, extra = {}) {
+  return new Response(JSON.stringify(data), { status, headers: { ...JSON_HEADERS, ...extra } });
+}
+function corsHeaders(request, env) {
+  const origin = request.headers.get("Origin") || "";
+  const allowed = origin === env.APP_ORIGIN ? origin : "null";
+  return {
+    "access-control-allow-origin": allowed,
+    "access-control-allow-methods": "GET,POST,OPTIONS",
+    "access-control-allow-headers": "authorization,content-type,x-nowpayments-sig",
+    "vary": "Origin"
+  };
+}
+function withCors(response, request, env) {
+  const headers = new Headers(response.headers);
+  for (const [k,v] of Object.entries(corsHeaders(request, env))) headers.set(k,v);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+function sortObject(value) {
+  if (Array.isArray(value)) return value.map(sortObject);
+  if (value && typeof value === "object") {
+    return Object.keys(value).sort().reduce((out, key) => { out[key] = sortObject(value[key]); return out; }, {});
+  }
+  return value;
+}
+function hexToBytes(hex) {
+  if (!/^[0-9a-f]+$/i.test(hex) || hex.length % 2) return new Uint8Array();
+  return new Uint8Array(hex.match(/.{2}/g).map(x => parseInt(x, 16)));
+}
+function bytesToHex(bytes) {
+  return [...new Uint8Array(bytes)].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+async function verifyIpn(body, signature, secret) {
+  if (!signature || !secret) return false;
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-512" }, false, ["sign"]);
+  const canonical = JSON.stringify(sortObject(body));
+  const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(canonical));
+  const expected = bytesToHex(digest);
+  const a = hexToBytes(expected), b = hexToBytes(signature.toLowerCase());
+  if (!a.length || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i=0;i<a.length;i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+async function supabaseRequest(env, path, options = {}) {
+  const response = await fetch(env.SUPABASE_URL.replace(/\/$/, "") + path, {
+    ...options,
+    headers: {
+      apikey: env.SUPABASE_SERVICE_ROLE_KEY,
+      authorization: "Bearer " + env.SUPABASE_SERVICE_ROLE_KEY,
+      "content-type": "application/json",
+      ...(options.headers || {})
+    }
+  });
+  const text = await response.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!response.ok) throw new Error("Supabase request failed (" + response.status + "): " + (typeof data === "string" ? data : JSON.stringify(data)));
+  return { data, response };
+}
+async function getUser(request, env) {
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!token) return null;
+  const response = await fetch(env.SUPABASE_URL.replace(/\/$/, "") + "/auth/v1/user", {
+    headers: { apikey: env.SUPABASE_ANON_KEY, authorization: "Bearer " + token }
+  });
+  if (!response.ok) return null;
+  return await response.json();
+}
+async function readJson(request) {
+  const length = Number(request.headers.get("content-length") || 0);
+  if (length > 16384) throw new Error("Request body too large.");
+  return await request.json();
+}
+async function createPayment(request, env) {
+  const user = await getUser(request, env);
+  if (!user?.id) return json({ error: "Please sign in with your NVG account first." }, 401);
+  const body = await readJson(request);
+  const amount = Number(body.amount);
+  const network = String(body.network || "");
+  if (!Number.isFinite(amount) || amount < MIN_DEPOSIT || amount > 100000 || !ALLOWED_CURRENCIES[network]) {
+    return json({ error: "Choose at least 10 USDT and a supported network." }, 400);
+  }
+  if (!env.NOWPAYMENTS_API_KEY || !env.NOWPAYMENTS_IPN_SECRET || !env.SUPABASE_SERVICE_ROLE_KEY) {
+    return json({ error: "Payment service is not fully configured." }, 503);
+  }
+  const orderId = "NVG-" + crypto.randomUUID();
+  const payCurrency = ALLOWED_CURRENCIES[network];
+  const callbackUrl = new URL("/api/nowpayments/ipn", env.WORKER_BASE_URL || "https://nvg-payments-api.misterabout2.workers.dev").toString();
+  const upstream = await fetch("https://api.nowpayments.io/v1/payment", {
+    method: "POST",
+    headers: { "x-api-key": env.NOWPAYMENTS_API_KEY, "content-type": "application/json" },
+    body: JSON.stringify({
+      price_amount: Number(amount.toFixed(2)),
+      price_currency: "usd",
+      pay_currency: payCurrency,
+      ipn_callback_url: callbackUrl,
+      order_id: orderId,
+      order_description: "NVG MINING deposit " + network
+    })
+  });
+  const payload = await upstream.json().catch(() => ({}));
+  if (!upstream.ok) return json({ error: payload.message || payload.status || "NOWPayments could not create the payment." }, 502);
+  const paymentId = String(payload.payment_id || "");
+  if (!paymentId || !payload.pay_address || !payload.pay_amount) return json({ error: "NOWPayments returned an incomplete payment response." }, 502);
+  await supabaseRequest(env, "/rest/v1/nvg_payments", {
+    method: "POST",
+    headers: { Prefer: "return=minimal" },
+    body: JSON.stringify({
+      payment_id: paymentId, order_id: orderId, user_id: user.id,
+      amount_usd: Number(amount.toFixed(2)), network, pay_currency: payCurrency,
+      pay_address: String(payload.pay_address), pay_amount: String(payload.pay_amount),
+      payment_status: String(payload.payment_status || "waiting")
+    })
+  });
+  return json({
+    payment_id: paymentId, payment_status: payload.payment_status || "waiting",
+    pay_address: payload.pay_address, pay_amount: payload.pay_amount,
+    pay_currency: payload.pay_currency || payCurrency, order_id: orderId
+  }, 201);
+}
+async function handleIpn(request, env) {
+  if (!env.NOWPAYMENTS_IPN_SECRET || !env.SUPABASE_SERVICE_ROLE_KEY) return new Response("Webhook not configured", { status: 503 });
+  const body = await readJson(request);
+  const signature = request.headers.get("x-nowpayments-sig");
+  if (!(await verifyIpn(body, signature, env.NOWPAYMENTS_IPN_SECRET))) return new Response("Invalid signature", { status: 401 });
+  const paymentId = String(body.payment_id || "");
+  const orderId = String(body.order_id || "");
+  const status = String(body.payment_status || "").toLowerCase();
+  if (!paymentId || !orderId) return new Response("Missing payment identifiers", { status: 400 });
+  const query = "/rest/v1/nvg_payments?payment_id=eq." + encodeURIComponent(paymentId) +
+    "&order_id=eq." + encodeURIComponent(orderId) + "&select=payment_id,order_id,amount_usd,pay_currency,pay_amount,credited_at";
+  const found = await supabaseRequest(env, query);
+  const payment = Array.isArray(found.data) ? found.data[0] : null;
+  if (!payment) return new Response("Unknown payment", { status: 404 });
+  if (status === "finished" && !payment.credited_at) {
+    const amountMatches = Math.abs(Number(body.price_amount) - Number(payment.amount_usd)) < 0.005;
+    const priceCurrencyMatches = String(body.price_currency || "").toLowerCase() === "usd";
+    const currencyMatches = String(body.pay_currency || "").toLowerCase() === payment.pay_currency;
+    const paid = Number(body.actually_paid);
+    const expectedCrypto = Number(payment.pay_amount);
+    const paidEnough = Number.isFinite(paid) && Number.isFinite(expectedCrypto) && paid + Math.max(0.00000001, expectedCrypto * 0.0001) >= expectedCrypto;
+    if (!amountMatches || !priceCurrencyMatches || !currencyMatches || !paidEnough) {
+      await supabaseRequest(env, "/rest/v1/nvg_payments?payment_id=eq." + encodeURIComponent(paymentId), {
+        method: "PATCH", headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ payment_status: "verification_failed", updated_at: new Date().toISOString() })
+      });
+      return new Response("Payment details did not match the stored invoice", { status: 422 });
+    }
+    await supabaseRequest(env, "/rest/v1/rpc/nvg_apply_deposit_credit", {
+      method: "POST",
+      body: JSON.stringify({ p_payment_id: paymentId, p_order_id: orderId, p_amount_usd: Number(payment.amount_usd) })
+    });
+  } else {
+    await supabaseRequest(env, "/rest/v1/nvg_payments?payment_id=eq." + encodeURIComponent(paymentId), {
+      method: "PATCH", headers: { Prefer: "return=minimal" },
+      body: JSON.stringify({ payment_status: status, updated_at: new Date().toISOString() })
+    });
+  }
+  return new Response("OK", { status: 200 });
+}
+async function adminStats(request, env) {
+  const user = await getUser(request, env);
+  if (!user?.id || String(user.email || "").toLowerCase() !== "misterabout2@gmail.com") {
+    return json({ error: "Administrator access required." }, 403);
+  }
+  const [payments, ledger] = await Promise.all([
+    supabaseRequest(env, "/rest/v1/nvg_payments?select=payment_id,payment_status,amount_usd"),
+    supabaseRequest(env, "/rest/v1/nvg_wallet_ledger?select=amount_usd,entry_type")
+  ]);
+  const rows = payments.data || [], entries = ledger.data || [];
+  const completed = rows.filter(x => x.payment_status === "finished");
+  return json({
+    completedDeposits: completed.length,
+    completedDepositUsd: completed.reduce((sum, x) => sum + Number(x.amount_usd || 0), 0),
+    pendingDeposits: rows.filter(x => !["finished","failed","expired","refunded"].includes(x.payment_status)).length,
+    ledgerEntries: entries.length,
+    creditedUsd: entries.filter(x => x.entry_type === "deposit").reduce((sum, x) => sum + Number(x.amount_usd || 0), 0)
+  });
+}
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (request.method === "OPTIONS") return withCors(new Response(null, { status: 204 }), request, env);
+    if (url.pathname === "/api/health" && request.method === "GET") {
+      const configured = Boolean(env.NOWPAYMENTS_API_KEY && env.NOWPAYMENTS_IPN_SECRET && env.SUPABASE_URL && env.SUPABASE_ANON_KEY && env.SUPABASE_SERVICE_ROLE_KEY);
+      return withCors(json({ ok: true, provider: "NOWPayments", nowpaymentsConfigured: configured }), request, env);
+    }
+    try {
+      let response;
+      if (url.pathname === "/api/payments/create" && request.method === "POST") response = await createPayment(request, env);
+      else if (url.pathname === "/api/nowpayments/ipn" && request.method === "POST") response = await handleIpn(request, env);
+      else if (url.pathname === "/api/admin/stats" && request.method === "GET") response = await adminStats(request, env);
+      else if (url.pathname === "/api/withdrawals" && request.method === "POST") response = json({ error: "Automatic withdrawals are disabled until NOWPayments Mass Payouts and 2FA are configured." }, 501);
+      else response = json({ error: "Not found" }, 404);
+      return withCors(response, request, env);
+    } catch (error) {
+      console.error("NVG API error", error);
+      return withCors(json({ error: "The payment service could not complete this request." }, 500), request, env);
+    }
+  }
+};

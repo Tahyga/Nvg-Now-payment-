@@ -1326,7 +1326,7 @@ input:checked + .slider:before {
       <h3 style="margin:0">⚡ Automatic Deposit</h3>
       <span id="depAutoBadge" class="badge-status badge-ok">AUTO API</span>
     </div>
-    <p class="notice">Minimum deposit: <b>$10.00 USDT</b>. Funds are validated automatically via the configured Payment Gateway API.</p>
+    <p class="notice">Minimum deposit: <b>$10.00 USDT</b>. Funds are credited only after NOWPayments confirms a completed payment through a verified server notification. Refreshing this page never validates a deposit.</p>
     <label>Network</label>
     <select id="depNetwork">
       <option value="USDT TRC20">USDT (TRC20 — Tron Network)</option>
@@ -1334,17 +1334,17 @@ input:checked + .slider:before {
     </select>
     <label>Deposit Amount (USDT)</label>
     <input id="depAmount" type="number" min="10" step="0.01" placeholder="Minimum 10 USDT">
-    <button class="btn greenbtn" onclick="processDeposit()">GENERATE PAYMENT & VALIDATE DEPOSIT</button>
+    <button class="btn greenbtn" onclick="processDeposit()">GENERATE DEPOSIT INVOICE</button>
     <div id="depositInvoiceBox" class="hidden" style="margin-top:14px;padding:12px;background:#10080a;border:1px solid var(--gold);border-radius:12px"></div>
   </div>
 
   <!-- WITHDRAW TAB -->
   <div id="with" class="card hidden">
     <div class="row">
-      <h3 style="margin:0">💸 Automatic Profit Withdrawal</h3>
-      <span id="withAutoBadge" class="badge-status badge-ok">AUTO PAYOUT</span>
+      <h3 style="margin:0">💸 Profit Withdrawal</h3>
+      <span id="withAutoBadge" class="badge-status badge-warn">NOT ENABLED</span>
     </div>
-    <p class="notice">Principal stays locked in active contracts. Accumulated profits can be withdrawn automatically (Min: <b>$1.00 USDT</b>).</p>
+    <p class="notice">Principal stays locked in active contracts. Withdrawal requests are temporarily unavailable while secure NOWPayments Mass Payouts and 2FA are configured.</p>
     <label>Network</label>
     <select id="withdrawNetwork">
       <option value="TRC20">USDT TRC20</option>
@@ -1354,7 +1354,7 @@ input:checked + .slider:before {
     <input id="withdrawAddress" placeholder="Enter your TRC20 or BEP20 address">
     <label>Profit Amount (USDT)</label>
     <input id="withdrawAmount" type="number" min="1" step="0.01" placeholder="Minimum $1.00">
-    <button class="btn" onclick="requestProfitWithdrawal()">SUBMIT AUTOMATIC WITHDRAWAL</button>
+    <button class="btn" onclick="requestProfitWithdrawal()">REQUEST WITHDRAWAL</button>
   </div>
 
   <!-- HISTORY TAB -->
@@ -1815,6 +1815,7 @@ input:checked + .slider:before {
    ========================================================= */
 const ADMIN_EMAIL = 'misterabout2@gmail.com';
 const MIN_DEPOSIT_USDT = 10;
+const PAYMENT_API_BASE = 'https://nvg-payments-api.misterabout2.workers.dev';
 
 // Configured Supabase credentials (kept internal in code)
 const DEFAULT_SUPABASE_URL = 'https://plpxwxombkoxonpgainp.supabase.co';
@@ -2185,7 +2186,7 @@ async function savePaymentApiConfig() {
 async function refreshPaymentBackendStatus() {
   const badge = document.getElementById('adminApiStatusBadge');
   try {
-    const response = await fetch('/api/health');
+    const response = await fetch(`${PAYMENT_API_BASE}/api/health`);
     const data = await response.json();
     const ready = response.ok && data.nowpaymentsConfigured;
     if (badge) {
@@ -2193,7 +2194,7 @@ async function refreshPaymentBackendStatus() {
       badge.textContent = ready ? '● NOWPayments SERVER CONFIGURED' : 'SERVER SETUP REQUIRED';
     }
     const webhook = document.getElementById('webhookUrlDisplay');
-    if (webhook) webhook.textContent = `${location.origin}/api/nowpayments/ipn`;
+    if (webhook) webhook.textContent = `${PAYMENT_API_BASE}/api/nowpayments/ipn`;
     return ready;
   } catch (e) {
     if (badge) { badge.className = 'badge-status badge-warn'; badge.textContent = 'BACKEND OFFLINE'; }
@@ -2221,7 +2222,7 @@ function loadSavedSettings() {
   if (badge) { badge.className = 'badge-status badge-warn'; badge.textContent = 'CHECKING SERVER…'; }
   document.getElementById('walletApiProvider').textContent = 'NOWPayments';
   document.getElementById('gatewayModeBadge').textContent = `Gateway: NOWPayments • ${apiCfg.autoDeposit ? 'Auto-Deposit ON' : 'Manual'}`;
-  document.getElementById('depAutoBadge').textContent = apiCfg.autoDeposit ? 'AUTO VALIDATION ON' : 'MANUAL REVIEW';
+  document.getElementById('depAutoBadge').textContent = 'CREDIT AFTER VERIFIED PAYMENT';
   document.getElementById('withAutoBadge').textContent = 'PAYOUTS MANUAL';
   refreshPaymentBackendStatus();
   const owner = getOwnerLinks();
@@ -2254,7 +2255,7 @@ async function processDeposit() {
   invoiceBox.classList.remove('hidden');
   invoiceBox.textContent = 'Connecting securely to NOWPayments…';
   try {
-    const response = await fetch('/api/payments/create', {
+    const response = await fetch(`${PAYMENT_API_BASE}/api/payments/create`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${session.access_token}` },
       body: JSON.stringify({ amount, network: networkLabel.includes('TRC20') ? 'TRC20' : 'BEP20' })
@@ -2262,8 +2263,8 @@ async function processDeposit() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Could not create payment.');
     const safe = (value) => String(value || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-    invoiceBox.innerHTML = `<b class="gold">NOWPayments deposit created</b><p class="notice">Send exactly <b>${safe(data.pay_amount)} ${safe(data.pay_currency)}</b> to the address below. Do not send another token or network.</p><div class="mono" style="overflow-wrap:anywhere;padding:10px;background:#211016;border-radius:8px">${safe(data.pay_address)}</div><p class="notice">Payment ID: ${safe(data.payment_id)} • Status: ${safe(data.payment_status)}</p><button class="btn dark" type="button" onclick="navigator.clipboard.writeText('${safe(data.pay_address)}')">COPY ADDRESS</button>`;
-    showToast('Payment address generated. Wallet is credited only after a verified completed payment.', 'success');
+    invoiceBox.innerHTML = `<b class="gold">DEPOSIT INVOICE CREATED — WAITING FOR PAYMENT</b><p class="notice">Send exactly <b>${safe(data.pay_amount)} ${safe(data.pay_currency)}</b> to the address below. Do not send another token or network. Your balance will not change until NOWPayments verifies the completed payment.</p><div class="mono" style="overflow-wrap:anywhere;padding:10px;background:#211016;border-radius:8px">${safe(data.pay_address)}</div><p class="notice">Payment ID: ${safe(data.payment_id)} • Status: WAITING FOR PAYMENT</p><button class="btn dark" type="button" onclick="navigator.clipboard.writeText('${safe(data.pay_address)}')">COPY ADDRESS</button>`;
+    showToast('Deposit invoice created. Waiting for payment — no funds have been credited.', 'info');
   } catch (err) {
     invoiceBox.textContent = err.message;
     showToast(err.message, 'error');
@@ -2622,7 +2623,7 @@ async function refreshAdminStats() {
   }
   try {
     const { data: { session } } = await supabaseClient.auth.getSession();
-    const response = await fetch('/api/admin/stats', { headers: { Authorization: `Bearer ${session?.access_token || ''}` } });
+    const response = await fetch(`${PAYMENT_API_BASE}/api/admin/stats`, { headers: { Authorization: `Bearer ${session?.access_token || ''}` } });
     const data = await response.json();
     if (!response.ok) throw new Error(data.error || 'Server statistics unavailable.');
     put('adminLocalTransactions', `${data.completedDeposits} completed deposits`);
@@ -2665,7 +2666,7 @@ function generateSmartAiResponse(query) {
     if (isCreole) {
       return `💳 Enstriksyon Depo NVG MINING:\n1. Ale nan onglet Wallet → Deposit.\n2. Chwazi rezo a: USDT TRC20 (Tron) oswa USDT BEP20 (BNB Smart Chain).\n3. Minimòm depo a se $${MIN_DEPOSIT_USDT.toFixed(2)} USDT.\n4. Sistèm nan konekte ak ${apiCfg.provider} (${apiCfg.autoDeposit ? 'Validasyon Otomatik Aktive' : 'Validasyon Manyèl'}) pou kredite balans ou san pèdi tan.`;
     }
-    return `💳 NVG MINING Deposit Instructions:\n1. Open Wallet → Deposit.\n2. Choose your network: USDT TRC20 or USDT BEP20.\n3. Minimum deposit: $${MIN_DEPOSIT_USDT.toFixed(2)} USDT.\n4. Deposits are processed via ${apiCfg.provider} (${apiCfg.autoDeposit ? 'Automatic Validation ON' : 'Admin Review'}) and credited directly to your Available Balance.`;
+    return `💳 NVG MINING Deposit Instructions:\n1. Open Wallet → Deposit.\n2. Choose your network: USDT TRC20 or USDT BEP20.\n3. Minimum deposit: $${MIN_DEPOSIT_USDT.toFixed(2)} USDT.\n4. Deposits are processed via ${apiCfg.provider} (Credit after verified payment) and credited directly to your Available Balance.`;
   }
 
   // 3. Withdrawals & Profit-Only Rule
