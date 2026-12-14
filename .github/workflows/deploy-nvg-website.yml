@@ -1,0 +1,29 @@
+name: Deploy NVG Website Worker
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "wrangler.frontend.toml"
+      - ".github/workflows/deploy-nvg-website.yml"
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Prepare public website assets
+        run: |
+          mkdir -p public
+          cp index.html public/index.html
+
+      - name: Deploy NVG website Worker
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy --config wrangler.frontend.toml
