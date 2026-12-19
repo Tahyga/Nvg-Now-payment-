@@ -1993,7 +1993,6 @@ document.getElementById('register').onsubmit = async function(e) {
         return showToast(error.message, 'error');
       }
 
-      saveLocalUser(profileData);
       if (data.session && data.user) {
         account = profileData;
         showToast('Account created successfully!', 'success');
@@ -2011,18 +2010,9 @@ document.getElementById('register').onsubmit = async function(e) {
     }
   }
 
-  // Local Strict Fallback Registry
-  const existing = getLocalUsers().find(u => u.email === email);
   btn.disabled = false;
   btn.textContent = 'CREATE ACCOUNT';
-  if (existing) {
-    return showToast('An account with this email already exists. Please log in.', 'error');
-  }
-  saveLocalUser(profileData);
-  account = profileData;
-  localStorage.setItem('nvg_active_session', JSON.stringify(account));
-  showToast('Account created successfully! You are now signed in.', 'success');
-  openApp();
+  showToast('Secure account service is unavailable. Please try again later; no local account was created.', 'error');
 };
 
 // LOGIN HANDLER (ONLY EXISTING REGISTERED ACCOUNTS CAN CONNECT)
@@ -2071,21 +2061,10 @@ document.getElementById('login').onsubmit = async function(e) {
     }
   }
 
-  // Local Strict Verification (Rejects anyone who did not create an account)
-  const users = getLocalUsers();
-  const matched = users.find(u => u.email === email && u.password === pass);
   btn.disabled = false;
   btn.textContent = 'LOGIN TO ACCOUNT';
-
-  if (!matched) {
-    msgEl.textContent = 'Account not found! You must create an account before logging in.';
-    return showToast('Access Denied: Please register an account first.', 'error');
-  }
-
-  account = matched;
-  localStorage.setItem('nvg_active_session', JSON.stringify(account));
-  showToast('Welcome back to NVG MINING!', 'success');
-  openApp();
+  msgEl.textContent = 'Secure account service is unavailable. Please try again later.';
+  showToast('Secure login is unavailable. Local-only login is disabled.', 'error');
 };
 
 /* =========================================================
@@ -2132,6 +2111,7 @@ function openApp() {
 
   loadSavedSettings();
   updateWalletUI();
+  loadAccountSummary();
   loadMarket();
 }
 
@@ -2237,11 +2217,44 @@ function loadSavedSettings() {
    6. WALLET: AUTOMATIC DEPOSIT & PROFIT WITHDRAWAL
    ========================================================= */
 function updateWalletUI() {
-  document.getElementById('mainBalanceDisplay').textContent = `$${walletState.available.toFixed(2)} USDT`;
-  document.getElementById('walletTotalDisplay').textContent = `$${walletState.available.toFixed(2)} USDT`;
-  document.getElementById('lockedBalance').textContent = `$${walletState.locked.toFixed(2)}`;
-  document.getElementById('profitBalance').textContent = `$${walletState.profit.toFixed(2)}`;
-  document.getElementById('withdrawableProfit').textContent = `$${walletState.profit.toFixed(2)}`;
+  document.getElementById('mainBalanceDisplay').textContent = '$' + walletState.available.toFixed(2) + ' USDT';
+  document.getElementById('walletTotalDisplay').textContent = '$' + walletState.available.toFixed(2) + ' USDT';
+  document.getElementById('lockedBalance').textContent = '$' + walletState.locked.toFixed(2);
+  document.getElementById('profitBalance').textContent = '$' + walletState.profit.toFixed(2);
+  document.getElementById('withdrawableProfit').textContent = '$' + walletState.profit.toFixed(2);
+}
+
+async function loadAccountSummary() {
+  const history = document.getElementById('transactionHistory');
+  const note = document.getElementById('walletGatewayNote');
+  const badge = document.getElementById('gatewayModeBadge');
+  if (!supabaseReady || !supabaseClient) {
+    if (history) history.innerHTML = '<p class="notice">Secure account connection is unavailable. Wallet records cannot be loaded.</p>';
+    if (note) note.textContent = 'Secure account connection unavailable';
+    return;
+  }
+  try {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session || !session.access_token) throw new Error('Session expired. Please sign in again.');
+    const response = await fetch(PAYMENT_API_BASE + '/api/account/summary', { method: 'GET', headers: { Authorization: 'Bearer ' + session.access_token } });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Could not load account records.');
+    const esc = value => String(value == null ? '' : value).replace(/[&<>\"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[ch]));
+    const money = value => '$' + Number(value || 0).toFixed(2);
+    const ledger = Array.isArray(data.ledger) ? data.ledger : [];
+    const contracts = Array.isArray(data.contracts) ? data.contracts : [];
+    const rows = [];
+    for (const item of ledger) rows.push('<div class="row" style="padding:9px 0;border-bottom:1px solid rgba(255,255,255,.08)"><span><b>' + esc(item.entry_type) + '</b><small class="muted" style="display:block">' + esc(item.description || item.created_at || '') + '</small></span><b>' + money(item.amount_usd) + '</b></div>');
+    for (const item of contracts) rows.push('<div class="row" style="padding:9px 0;border-bottom:1px solid rgba(255,255,255,.08)"><span><b>' + esc(item.plan_kind) + ' contract — ' + esc(item.status) + '</b><small class="muted" style="display:block">' + (item.is_simulation ? 'SIMULATION / NOT WITHDRAWABLE' : 'Contract record') + ' · ' + esc(item.duration_days) + ' days</small></span><b>' + money(item.principal_usd) + '</b></div>');
+    if (history) history.innerHTML = rows.length ? rows.join('') : '<p class="muted">No server-side wallet transactions or contracts are recorded yet.</p>';
+    if (note) note.textContent = 'Account ledger synced • ' + ledger.length + ' entries • ' + contracts.length + ' contracts';
+    if (badge) badge.textContent = 'Server ledger connected';
+  } catch (error) {
+    if (history) history.textContent = error.message || 'Account records could not be loaded.';
+    if (note) note.textContent = 'Account ledger sync failed';
+    if (badge) badge.textContent = 'Sync unavailable';
+    console.warn('Account summary load failed:', error);
+  }
 }
 
 async function processDeposit() {
