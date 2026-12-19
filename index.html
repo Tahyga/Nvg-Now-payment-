@@ -2239,7 +2239,7 @@ async function loadAccountSummary() {
     const response = await fetch(PAYMENT_API_BASE + '/api/account/summary', { method: 'GET', headers: { Authorization: 'Bearer ' + session.access_token } });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Could not load account records.');
-    const esc = value => String(value == null ? '' : value).replace(/[&<>\"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[ch]));
+    const esc = value => String(value == null ? '' : value).replace(/[&<>]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[ch]));
     const money = value => '$' + Number(value || 0).toFixed(2);
     const ledger = Array.isArray(data.ledger) ? data.ledger : [];
     const contracts = Array.isArray(data.contracts) ? data.contracts : [];
