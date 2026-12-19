@@ -1928,13 +1928,8 @@ function authTab(t) {
 
 // Strict Registry Helpers (Ensures ONLY users who created an account can log in)
 function getLocalUsers() {
-  try { return JSON.parse(localStorage.getItem('nvg_registered_users') || '[]'); }
-  catch (e) { return []; }
-}
-function saveLocalUser(userObj) {
-  const users = getLocalUsers().filter(u => u.email.toLowerCase() !== userObj.email.toLowerCase());
-  users.push(userObj);
-  localStorage.setItem('nvg_registered_users', JSON.stringify(users));
+  // User records and passwords must never be stored in browser localStorage.
+  return [];
 }
 
 // CREATE ACCOUNT HANDLER
@@ -2900,13 +2895,7 @@ window.addEventListener('DOMContentLoaded', () => {
   }
   applyLanguage();
   initSupabase();
-  try {
-    const savedSession = localStorage.getItem('nvg_active_session');
-    if (savedSession && !supabaseReady) {
-      account = JSON.parse(savedSession);
-      openApp();
-    }
-  } catch (e) {}
+  try { localStorage.removeItem('nvg_active_session'); } catch (e) {}
 });
 </script>
 </body>
