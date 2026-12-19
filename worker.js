@@ -163,6 +163,47 @@ async function handleIpn(request, env) {
   }
   return new Response("OK", { status: 200 });
 }
+async function requireAdmin(request, env) {
+  const user = await getUser(request, env);
+  if (!user?.id || String(user.email || "").toLowerCase() !== "misterabout2@gmail.com") return null;
+  const profile = await supabaseRequest(env, "/rest/v1/profiles?id=eq." + encodeURIComponent(user.id) + "&select=is_admin&limit=1");
+  return Array.isArray(profile.data) && profile.data[0]?.is_admin === true ? user : null;
+}
+async function listAnnouncements(request, env) {
+  const user = await getUser(request, env);
+  if (!user?.id) return json({ error: "Please sign in first." }, 401);
+  const result = await supabaseRequest(env, "/rest/v1/nvg_announcements?select=id,title,body,media_type,media_url,published_at&order=published_at.desc&limit=50");
+  return json({ announcements: result.data || [] });
+}
+async function createAnnouncement(request, env) {
+  const admin = await requireAdmin(request, env);
+  if (!admin) return json({ error: "Administrator access required." }, 403);
+  const body = await readJson(request);
+  const title = String(body.title || "").trim();
+  const message = String(body.body || "").trim();
+  const mediaType = String(body.media_type || "text");
+  const mediaUrl = String(body.media_url || "").trim();
+  if (!title || title.length > 160 || message.length > 5000) return json({ error: "Enter a title (1–160 characters) and message (up to 5000 characters)." }, 400);
+  if (!["text", "image", "video"].includes(mediaType)) return json({ error: "Unsupported media type." }, 400);
+  if (mediaUrl) {
+    try { const parsed = new URL(mediaUrl); if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error(); }
+    catch { return json({ error: "Media URL must be a valid HTTP(S) link." }, 400); }
+  }
+  if (mediaType !== "text" && !mediaUrl) return json({ error: "Add a media URL or choose Text only." }, 400);
+  const saved = await supabaseRequest(env, "/rest/v1/nvg_announcements", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ title, body: message, media_type: mediaType, media_url: mediaUrl || null, published_by: admin.id })
+  });
+  return json({ announcement: Array.isArray(saved.data) ? saved.data[0] : null }, 201);
+}
+async function deleteAnnouncement(request, env, id) {
+  const admin = await requireAdmin(request, env);
+  if (!admin) return json({ error: "Administrator access required." }, 403);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Invalid announcement ID." }, 400);
+  await supabaseRequest(env, "/rest/v1/nvg_announcements?id=eq." + encodeURIComponent(id), { method: "DELETE" });
+  return json({ ok: true });
+}
 async function accountSummary(request, env) {
   const user = await getUser(request, env);
   if (!user?.id) return json({ error: "Please sign in with your NVG account first." }, 401);
@@ -206,6 +247,9 @@ export default {
       let response;
       if (url.pathname === "/api/payments/create" && request.method === "POST") response = await createPayment(request, env);
       else if (url.pathname === "/api/nowpayments/ipn" && request.method === "POST") response = await handleIpn(request, env);
+      else if (url.pathname === "/api/announcements" && request.method === "GET") response = await listAnnouncements(request, env);
+      else if (url.pathname === "/api/admin/announcements" && request.method === "POST") response = await createAnnouncement(request, env);
+      else if (url.pathname.startsWith("/api/admin/announcements/") && request.method === "DELETE") response = await deleteAnnouncement(request, env, url.pathname.split("/").pop());
       else if (url.pathname === "/api/account/summary" && request.method === "GET") response = await accountSummary(request, env);
       else if (url.pathname === "/api/admin/stats" && request.method === "GET") response = await adminStats(request, env);
       else if (url.pathname === "/api/withdrawals" && request.method === "POST") response = json({ error: "Automatic withdrawals are disabled until NOWPayments Mass Payouts and 2FA are configured." }, 501);
