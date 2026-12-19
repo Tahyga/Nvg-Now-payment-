@@ -2297,15 +2297,23 @@ function addHistory(type, amount, note) {
 /* =========================================================
    7. REALISTIC ASIC MINING MACHINE & INVESTMENT PLANS
    ========================================================= */
-const tiers = [
+const miningTiers = [
   { min: 10, max: 999, rate: 5, days: 12, total: 50, hashrate: '195 TH/s' },
   { min: 1000, max: 1999, rate: 6, days: 24, total: 60, hashrate: '390 TH/s' },
   { min: 2000, max: 5000, rate: 7, days: 48, total: 70, hashrate: '780 TH/s' },
   { min: 10000, max: 20000, rate: 10, days: 96, total: 96, hashrate: '1.56 PH/s' }
 ];
+const tradingTiers = [
+  { min: 100, max: 999, rate: 5, days: 12, total: 50 },
+  { min: 1000, max: 1999, rate: 6, days: 24, total: 60 },
+  { min: 2000, max: 5000, rate: 7, days: 48, total: 70 },
+  { min: 10000, max: 20000, rate: 10, days: 96, total: 96 }
+];
+// Existing projection calculator uses the mining tier schedule.
+const tiers = miningTiers;
 
 function renderPlans() {
-  document.getElementById('plans').innerHTML = tiers.map((t, i) => `
+  document.getElementById('plans').innerHTML = tradingTiers.map((t, i) => `
     <div class="plan">
       <div class="row">
         <span class="tag">TRADING CONTRACT ${i + 1}</span>
@@ -2313,14 +2321,14 @@ function renderPlans() {
       </div>
       <div class="price">$${t.min.toLocaleString()} – $${t.max.toLocaleString()} USDT</div>
       <div class="row"><span>Duration</span><strong>${t.days} days</strong></div>
-      <div class="row"><span>Total Return</span><strong class="gold">${t.total}%</strong></div>
+      <div class="row"><span>Indicative rate</span><strong class="gold">${t.rate}% / day</strong></div>
       <label>Investment amount (USDT)</label>
       <input type="number" id="tradeAmount${i}" min="${t.min}" max="${t.max}" placeholder="${t.min} to ${t.max}">
       <button class="btn" onclick="selectPlan('Trading', ${i})">ACTIVATE TRADING PLAN</button>
     </div>
   `).join('');
 
-  document.getElementById('miningPlans').innerHTML = tiers.map((t, i) => `
+  document.getElementById('miningPlans').innerHTML = miningTiers.map((t, i) => `
     <div class="plan">
       <div class="row">
         <span class="tag">ASIC RIG TIER ${i + 1} • ${t.hashrate}</span>
@@ -2337,7 +2345,7 @@ function renderPlans() {
 renderPlans();
 
 function selectPlan(kind, index) {
-  const t = tiers[index];
+  const t = (kind === 'Trading' ? tradingTiers : miningTiers)[index];
   const field = document.getElementById((kind === 'Trading' ? 'tradeAmount' : 'mineAmount') + index);
   const amount = Number(field.value);
 
@@ -2351,7 +2359,7 @@ function selectPlan(kind, index) {
   walletState.available -= amount;
   walletState.locked += amount;
   updateWalletUI();
-  addHistory(`${kind} Contract #${index + 1}`, amount, `Locked • ${t.rate}% daily (${t.days} days)`);
+  addHistory(`${kind} Contract #${index + 1}`, amount, `Locked • indicative ${t.rate}% daily rate; not a guaranteed or withdrawable return`);
   showToast(`${kind} Contract activated with $${amount.toFixed(2)} USDT!`, 'success');
   field.value = '';
   if (kind === 'Mining') startMining(t.hashrate);
@@ -2561,7 +2569,7 @@ function calculateCompound() {
   if (principal < 10 || cycles < 1 || cycles > 365) {
     return showToast('Please enter a minimum amount of $10 and 1–365 cycles.', 'error');
   }
-  const t = tiers.find(x => principal >= x.min && principal <= x.max) || tiers[0];
+  const t = miningTiers.find(x => principal >= x.min && principal <= x.max) || miningTiers[0];
   let eligible = 0, amount = principal;
   const now = new Date();
   for (let i = 0; i < cycles; i++) {
