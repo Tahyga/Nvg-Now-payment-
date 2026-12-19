@@ -1017,6 +1017,30 @@ input:checked + .slider:before {
   pointer-events: auto;
 }
 
+.announcement-top {
+  margin: 0 0 15px;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid rgba(255,189,56,.55);
+  border-radius: 16px;
+  background: linear-gradient(135deg,rgba(71,19,29,.96),rgba(25,10,15,.98));
+  box-shadow: 0 8px 24px rgba(0,0,0,.32);
+}
+.announcement-heading {display:flex;align-items:center;gap:8px;color:var(--gold);font-size:12px;letter-spacing:.8px;margin-bottom:8px}
+.live-dot {width:7px;height:7px;border-radius:50%;background:#10c99b;box-shadow:0 0 9px #10c99b}
+.announcement-feed {overflow:hidden;width:100%;border-radius:10px}
+.announcement-track {display:flex;align-items:stretch;gap:10px;width:max-content;animation:nvgAnnouncementScroll 42s linear infinite}
+.announcement-track:hover {animation-play-state:paused}
+.announcement-item {width:min(285px,78vw);flex:0 0 min(285px,78vw);padding:10px;border:1px solid #6b3a38;border-radius:12px;background:#241116;overflow:hidden}
+.announcement-item p {color:#f5e8e9;line-height:1.4}
+.announcement-item img,.announcement-item video {display:block;width:100%;height:145px;object-fit:cover;border-radius:9px;margin-top:8px;background:#10080a}
+.announcement-copy {overflow:hidden;white-space:nowrap;margin-top:5px}
+.announcement-copy span {display:inline-block;min-width:100%;animation:nvgAnnouncementText 15s linear infinite}
+@keyframes nvgAnnouncementScroll {from{transform:translateX(0)}to{transform:translateX(-50%)}}
+@keyframes nvgAnnouncementText {0%{transform:translateX(0)}100%{transform:translateX(-100%)}}
+@media (prefers-reduced-motion: reduce) {
+ .announcement-track,.announcement-copy span {animation:none}
+}
 .announcement-item {
   padding: 12px;
   border: 1px solid #6b3a38;
@@ -1169,6 +1193,13 @@ input:checked + .slider:before {
 
 <!-- HOME PAGE -->
 <section class="page active" id="home">
+  <!-- Top announcement ticker -->
+  <div class="announcement-top">
+    <div class="announcement-heading"><span>📢</span><strong>NVG ANNOUNCEMENTS</strong><span class="live-dot"></span></div>
+    <div id="announcementFeed" class="announcement-feed">
+      <p class="muted" style="padding:12px">Latest NVG announcements will appear here.</p>
+    </div>
+  </div>
   <div class="home-hero">
     <span class="tag">NVG ECOSYSTEM V7</span>
     <h2>TRADE SMARTER.<br>MINE AUTOMATICALLY.</h2>
@@ -1228,13 +1259,6 @@ input:checked + .slider:before {
     <div class="market-status" id="marketStatus">Connecting to live market...</div>
   </div>
 
-  <!-- Announcements Feed -->
-  <div class="card">
-    <h3 class="gold">📢 Platform Updates</h3>
-    <div id="announcementFeed" class="announcement-feed">
-      <p class="muted">Latest NVG announcements will appear here.</p>
-    </div>
-  </div>
 </section>
 
 <!-- TEAM / REFERRAL PAGE -->
@@ -1734,15 +1758,11 @@ input:checked + .slider:before {
     <input id="adTitle" placeholder="Title">
     <label>Announcement Text</label>
     <input id="adText" placeholder="Write an update for all users">
-    <label>Media Type</label>
-    <select id="adMediaType">
-      <option value="text">Text only</option>
-      <option value="image">Image URL</option>
-      <option value="video">Video URL</option>
-    </select>
-    <label>Image / Video URL (Optional)</label>
-    <input id="adMedia" placeholder="https://...">
-    <button class="btn" onclick="addAnnouncement()">PUBLISH ANNOUNCEMENT</button>
+    <label>Attach image or video directly</label>
+    <input id="adMediaFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime">
+    <p class="notice">Choose a file from your phone. Supported: JPG, PNG, WEBP, GIF, MP4, WEBM, MOV. Maximum 100 MB.</p>
+    <div id="adMediaStatus" class="notice" aria-live="polite"></div>
+    <button class="btn" id="publishAnnouncementBtn" onclick="addAnnouncement()">PUBLISH ANNOUNCEMENT</button>
     <div id="adminAds"></div>
   </div>
 
@@ -2772,16 +2792,41 @@ function openPlayStore() {
 }
 
 function renderAnnouncement(item, admin = false) {
-  const title = escapeHtml(item.title || 'NVG Update');
-  const body = escapeHtml(item.body || '');
-  const media = item.media_url ? escapeHtml(item.media_url) : '';
-  let html = `<b class="gold">${title}</b><p style="margin:6px 0 0;font-size:13px">${body}</p>`;
-  if (media && item.media_type === 'image') html += `<img src="${media}" alt="Announcement" loading="lazy" onerror="this.style.display='none'>`;
-  if (media && item.media_type === 'video') html += `<video src="${media}" controls preload="metadata"></video>`;
-  if (admin) html += `<button class="btn dark" style="margin-top:8px;padding:8px" onclick="deleteAnnouncement('${escapeHtml(item.id)}')">DELETE</button>`;
   const node = document.createElement('div');
   node.className = 'announcement-item';
-  node.innerHTML = html;
+  const title = document.createElement('b');
+  title.className = 'gold';
+  title.textContent = item.title || 'NVG Update';
+  node.appendChild(title);
+  if (item.body) {
+    const copy = document.createElement('div');
+    copy.className = 'announcement-copy';
+    const moving = document.createElement('span');
+    moving.textContent = item.body;
+    copy.appendChild(moving);
+    node.appendChild(copy);
+  }
+  if (item.media_url && item.media_type === 'image') {
+    const img = document.createElement('img');
+    img.src = item.media_url;
+    img.alt = item.title || 'NVG announcement image';
+    img.loading = 'lazy';
+    node.appendChild(img);
+  } else if (item.media_url && item.media_type === 'video') {
+    const video = document.createElement('video');
+    video.src = item.media_url;
+    video.controls = true;
+    video.preload = 'metadata';
+    node.appendChild(video);
+  }
+  if (admin) {
+    const del = document.createElement('button');
+    del.className = 'btn dark';
+    del.style.cssText = 'margin-top:8px;padding:8px';
+    del.textContent = 'DELETE';
+    del.addEventListener('click', () => deleteAnnouncement(item.id));
+    node.appendChild(del);
+  }
   return node;
 }
 
@@ -2800,10 +2845,19 @@ async function loadAnnouncements() {
     feed.replaceChildren();
     if (adminList) adminList.replaceChildren();
     const items = Array.isArray(data.announcements) ? data.announcements : [];
-    if (!items.length) feed.innerHTML = '<p class="muted">No platform announcements yet.</p>';
-    for (const item of items) {
-      feed.prepend(renderAnnouncement(item));
-      if (adminList && isAdminUser()) adminList.appendChild(renderAnnouncement(item, true));
+    if (!items.length) {
+      feed.innerHTML = '<p class="muted" style="padding:12px">No platform announcements yet.</p>';
+      return;
+    }
+    const track = document.createElement('div');
+    track.className = 'announcement-track';
+    const ordered = [...items].reverse();
+    for (const item of ordered) track.appendChild(renderAnnouncement(item));
+    // Duplicate the cards so the ticker loops continuously without an empty gap.
+    for (const item of ordered) track.appendChild(renderAnnouncement(item));
+    feed.appendChild(track);
+    if (adminList && isAdminUser()) {
+      for (const item of items) adminList.appendChild(renderAnnouncement(item, true));
     }
   } catch (error) {
     console.warn('Announcement feed unavailable:', error);
@@ -2811,30 +2865,59 @@ async function loadAnnouncements() {
   }
 }
 
+async function uploadAnnouncementMedia(file, session) {
+  if (!file) return { type: 'text', url: '' };
+  const allowed = ['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'];
+  if (!allowed.includes(file.type)) throw new Error('Choose a supported image or video file.');
+  if (file.size > 100 * 1024 * 1024) throw new Error('File is larger than 100 MB.');
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const path = (account?.id || 'admin') + '/' + Date.now() + '-' + safeName;
+  const { error } = await supabaseClient.storage.from('nvg-announcements').upload(path, file, {
+    cacheControl: '3600',
+    contentType: file.type,
+    upsert: false
+  });
+  if (error) throw new Error('Media upload failed: ' + error.message);
+  const { data } = supabaseClient.storage.from('nvg-announcements').getPublicUrl(path);
+  return { type: file.type.startsWith('video/') ? 'video' : 'image', url: data.publicUrl };
+}
+
 async function addAnnouncement() {
   if (!isAdminUser()) return showToast('Administrator access required.', 'error');
   const title = document.getElementById('adTitle').value.trim();
   const body = document.getElementById('adText').value.trim();
-  const media = document.getElementById('adMedia').value.trim();
-  const type = document.getElementById('adMediaType').value;
+  const fileInput = document.getElementById('adMediaFile');
+  const file = fileInput?.files?.[0] || null;
   if (!title) return showToast('Please enter an announcement title.', 'error');
+  if (!body && !file) return showToast('Add announcement text or choose an image/video.', 'error');
+  const button = document.getElementById('publishAnnouncementBtn');
+  const status = document.getElementById('adMediaStatus');
+  button.disabled = true;
+  button.textContent = 'UPLOADING / PUBLISHING...';
   try {
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session?.access_token) throw new Error('Please sign in again.');
+    status.textContent = file ? 'Uploading media to secure storage...' : 'Publishing announcement...';
+    const uploaded = await uploadAnnouncementMedia(file, session);
     const response = await fetch(`${PAYMENT_API_BASE}/api/admin/announcements`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-      body: JSON.stringify({ title, body, media_type: type, media_url: media })
+      body: JSON.stringify({ title, body, media_type: uploaded.type, media_url: uploaded.url })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Could not publish announcement.');
     document.getElementById('adTitle').value = '';
     document.getElementById('adText').value = '';
-    document.getElementById('adMedia').value = '';
+    if (fileInput) fileInput.value = '';
+    status.textContent = '';
     await loadAnnouncements();
     showToast('Announcement published for all signed-in users.', 'success');
   } catch (error) {
+    status.textContent = '';
     showToast(error.message || 'Announcement could not be published.', 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'PUBLISH ANNOUNCEMENT';
   }
 }
 
