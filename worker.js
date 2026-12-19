@@ -163,6 +163,18 @@ async function handleIpn(request, env) {
   }
   return new Response("OK", { status: 200 });
 }
+async function accountSummary(request, env) {
+  const user = await getUser(request, env);
+  if (!user?.id) return json({ error: "Please sign in with your NVG account first." }, 401);
+  const userId = encodeURIComponent(user.id);
+  const [ledger, contracts] = await Promise.all([
+    supabaseRequest(env, "/rest/v1/nvg_wallet_ledger?user_id=eq." + userId +
+      "&select=id,entry_type,amount_usd,source_type,source_id,description,created_at&order=created_at.desc&limit=200"),
+    supabaseRequest(env, "/rest/v1/nvg_plan_contracts?user_id=eq." + userId +
+      "&select=id,plan_kind,tier_min_usd,tier_max_usd,principal_usd,indicative_daily_rate,duration_days,hashrate_label,status,is_simulation,started_at,ends_at,created_at&order=created_at.desc&limit=100")
+  ]);
+  return json({ ledger: ledger.data || [], contracts: contracts.data || [] });
+}
 async function adminStats(request, env) {
   const user = await getUser(request, env);
   if (!user?.id || String(user.email || "").toLowerCase() !== "misterabout2@gmail.com") {
@@ -194,6 +206,7 @@ export default {
       let response;
       if (url.pathname === "/api/payments/create" && request.method === "POST") response = await createPayment(request, env);
       else if (url.pathname === "/api/nowpayments/ipn" && request.method === "POST") response = await handleIpn(request, env);
+      else if (url.pathname === "/api/account/summary" && request.method === "GET") response = await accountSummary(request, env);
       else if (url.pathname === "/api/admin/stats" && request.method === "GET") response = await adminStats(request, env);
       else if (url.pathname === "/api/withdrawals" && request.method === "POST") response = json({ error: "Automatic withdrawals are disabled until NOWPayments Mass Payouts and 2FA are configured." }, 501);
       else response = json({ error: "Not found" }, 404);
