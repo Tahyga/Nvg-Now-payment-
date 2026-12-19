@@ -1178,7 +1178,6 @@ input:checked + .slider:before {
       <span>🎡 Daily Lucky Spin</span>
       <span>🔒 Auto API Gateway</span>
     </div>
-    <button class="btn goldbtn" style="padding:11px 16px;width:auto;font-size:13px" onclick="go('draw')">🎡 SPIN & WIN REWARD</button>
   </div>
 
   <!-- Greeting & Balance -->
@@ -1213,38 +1212,6 @@ input:checked + .slider:before {
     <button class="tile" onclick="go('team')" style="border-color:rgba(255,189,56,0.55);background:linear-gradient(150deg,#3d1d18,#220f13)">
       <div class="ico">👥</div><strong class="gold">My Team</strong><small>Invite friends & share</small>
     </button>
-  </div>
-
-  <!-- Embedded Lucky Spin Mini-Card right on Home -->
-  <div class="card center" style="border-color:rgba(255,189,56,0.45)">
-    <div class="row">
-      <h3 class="gold" style="margin:0">🎡 NVG Lucky Spin Wheel</h3>
-      <span class="tag">DAILY BONUS</span>
-    </div>
-    <p class="notice" style="margin:6px 0 0">Spin the wheel to win instant USDT rewards credited directly to your wallet balance.</p>
-    <div class="wheel-stage" style="width:205px;height:205px;margin:12px auto">
-      <div class="wheel-pointer"></div>
-      <div class="wheel-outer-rim" style="width:196px;height:196px">
-        <div class="wheel" id="homeWheel">
-          <div class="wheel-labels">
-            <i style="transform:rotate(22deg);transform-origin:0 76px">$0.10</i>
-            <i style="transform:rotate(67deg);transform-origin:0 76px">$0.50</i>
-            <i style="transform:rotate(112deg);transform-origin:0 76px">$1.00</i>
-            <i style="transform:rotate(157deg);transform-origin:0 76px">$0.10</i>
-            <i style="transform:rotate(202deg);transform-origin:0 76px">$2.00</i>
-            <i style="transform:rotate(247deg);transform-origin:0 76px">$0.25</i>
-            <i style="transform:rotate(292deg);transform-origin:0 76px">$5.00</i>
-            <i style="transform:rotate(337deg);transform-origin:0 76px">$0.10</i>
-          </div>
-          <div class="wheel-center-cap" style="width:54px;height:54px;font-size:12px">SPIN</div>
-        </div>
-      </div>
-    </div>
-    <div class="row" style="gap:8px">
-      <button class="btn goldbtn" id="homeSpinBtn" onclick="spinWheel('home')">🎡 SPIN WHEEL NOW</button>
-      <button class="btn dark" style="width:auto;white-space:nowrap" onclick="go('draw')">Full View →</button>
-    </div>
-    <p id="homeSpinResult" class="gold" style="font-weight:700;margin:8px 0 0"></p>
   </div>
 
   <!-- Live Crypto Market -->
@@ -1538,7 +1505,7 @@ input:checked + .slider:before {
       </div>
     </div>
     <h3 class="gold">Spin & Claim Instant Bonus</h3>
-    <p class="muted">Spin the wheel to reveal your daily USDT bonus reward!</p>
+    <p class="muted">First-spin reward preview: $0.10. Future rewards can only be funded from referral bonuses actually earned and available in the server ledger.</p>
     <button class="btn goldbtn" id="spinBtn" onclick="spinWheel('draw')">🎡 SPIN THE WHEEL</button>
     <h3 id="spinResult" class="gold" style="margin:12px 0"></h3>
     <button class="btn greenbtn hidden" id="claimBtn" onclick="claimSpin()">✅ CLAIM REWARD TO WALLET</button>
@@ -2312,10 +2279,7 @@ const miningTiers = [
   { min: 10000, max: 20000, rate: 10, days: 96, total: 96, hashrate: '1.56 PH/s' }
 ];
 const tradingTiers = [
-  { min: 100, max: 999, rate: 5, days: 12, total: 50 },
-  { min: 1000, max: 1999, rate: 6, days: 24, total: 60 },
-  { min: 2000, max: 5000, rate: 7, days: 48, total: 70 },
-  { min: 10000, max: 20000, rate: 10, days: 96, total: 96 }
+  { min: 100, max: 9999, rate: 5, days: 12, total: 60 }
 ];
 // Existing projection calculator uses the mining tier schedule.
 const tiers = miningTiers;
@@ -2422,7 +2386,8 @@ function startMining(customHashrate = '335.00 TH/s') {
 /* =========================================================
    8. LUCKY SPIN WHEEL (SYNCED BETWEEN HOME & DRAW PAGE)
    ========================================================= */
-const wheelPrizes = [0.10, 0.50, 1.00, 0.10, 2.00, 0.25, 5.00, 0.10];
+// UI preview only. No real reward is credited by this browser-only wheel.
+const wheelPrizes = [0.10];
 
 function spinWheel(source) {
   if (spinDone) {
@@ -2446,7 +2411,7 @@ function spinWheel(source) {
   if (btn2) { btn2.disabled = true; btn2.textContent = 'SPINNING...'; }
 
   setTimeout(() => {
-    const winMsg = `🎉 Congratulations! You won $${currentSpinReward.toFixed(2)} USDT!`;
+    const winMsg = `🎉 First-spin demo reward: ${currentSpinReward.toFixed(2)} USDT. It is not credited to your wallet.`;
     if (document.getElementById('spinResult')) document.getElementById('spinResult').textContent = winMsg;
     if (document.getElementById('homeSpinResult')) document.getElementById('homeSpinResult').textContent = winMsg;
 
