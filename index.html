@@ -2074,6 +2074,7 @@ function openApp() {
   loadSavedSettings();
   updateWalletUI();
   loadAccountSummary();
+  loadAnnouncements();
   loadMarket();
 }
 
@@ -2770,29 +2771,90 @@ function openPlayStore() {
   window.open(data.play, '_blank', 'noopener');
 }
 
-function addAnnouncement() {
-  if (!isAdminUser()) return;
+function renderAnnouncement(item, admin = false) {
+  const title = escapeHtml(item.title || 'NVG Update');
+  const body = escapeHtml(item.body || '');
+  const media = item.media_url ? escapeHtml(item.media_url) : '';
+  let html = `<b class="gold">${title}</b><p style="margin:6px 0 0;font-size:13px">${body}</p>`;
+  if (media && item.media_type === 'image') html += `<img src="${media}" alt="Announcement" loading="lazy" onerror="this.style.display='none'>`;
+  if (media && item.media_type === 'video') html += `<video src="${media}" controls preload="metadata"></video>`;
+  if (admin) html += `<button class="btn dark" style="margin-top:8px;padding:8px" onclick="deleteAnnouncement('${escapeHtml(item.id)}')">DELETE</button>`;
+  const node = document.createElement('div');
+  node.className = 'announcement-item';
+  node.innerHTML = html;
+  return node;
+}
+
+async function loadAnnouncements() {
+  const feed = document.getElementById('announcementFeed');
+  const adminList = document.getElementById('adminAds');
+  if (!feed || !supabaseClient) return;
+  try {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session?.access_token) return;
+    const response = await fetch(`${PAYMENT_API_BASE}/api/announcements`, {
+      headers: { Authorization: `Bearer ${session.access_token}` }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Could not load announcements.');
+    feed.replaceChildren();
+    if (adminList) adminList.replaceChildren();
+    const items = Array.isArray(data.announcements) ? data.announcements : [];
+    if (!items.length) feed.innerHTML = '<p class="muted">No platform announcements yet.</p>';
+    for (const item of items) {
+      feed.prepend(renderAnnouncement(item));
+      if (adminList && isAdminUser()) adminList.appendChild(renderAnnouncement(item, true));
+    }
+  } catch (error) {
+    console.warn('Announcement feed unavailable:', error);
+    feed.innerHTML = '<p class="muted">Announcements are temporarily unavailable.</p>';
+  }
+}
+
+async function addAnnouncement() {
+  if (!isAdminUser()) return showToast('Administrator access required.', 'error');
   const title = document.getElementById('adTitle').value.trim();
   const body = document.getElementById('adText').value.trim();
   const media = document.getElementById('adMedia').value.trim();
   const type = document.getElementById('adMediaType').value;
-  if (!title && !body) return showToast('Please enter an announcement title or text.', 'error');
-
-  const feed = document.getElementById('announcementFeed');
-  const item = document.createElement('div');
-  item.className = 'announcement-item';
-  item.innerHTML = `<b class="gold">${escapeHtml(title || 'NVG Update')}</b><p style="margin:6px 0 0;font-size:13px">${escapeHtml(body)}</p>`;
-  if (media && type === 'image') {
-    item.innerHTML += `<img src="${escapeHtml(media)}" alt="Announcement" onerror="this.style.display='none'">`;
-  } else if (media && type === 'video') {
-    item.innerHTML += `<video src="${escapeHtml(media)}" controls></video>`;
+  if (!title) return showToast('Please enter an announcement title.', 'error');
+  try {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session?.access_token) throw new Error('Please sign in again.');
+    const response = await fetch(`${PAYMENT_API_BASE}/api/admin/announcements`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ title, body, media_type: type, media_url: media })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Could not publish announcement.');
+    document.getElementById('adTitle').value = '';
+    document.getElementById('adText').value = '';
+    document.getElementById('adMedia').value = '';
+    await loadAnnouncements();
+    showToast('Announcement published for all signed-in users.', 'success');
+  } catch (error) {
+    showToast(error.message || 'Announcement could not be published.', 'error');
   }
-  feed.prepend(item);
+}
 
-  document.getElementById('adTitle').value = '';
-  document.getElementById('adText').value = '';
-  document.getElementById('adMedia').value = '';
-  showToast('Announcement published to the Home feed!', 'success');
+async function deleteAnnouncement(id) {
+  if (!isAdminUser()) return showToast('Administrator access required.', 'error');
+  if (!confirm('Delete this announcement for everyone?')) return;
+  try {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session?.access_token) throw new Error('Please sign in again.');
+    const response = await fetch(`${PAYMENT_API_BASE}/api/admin/announcements/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${session.access_token}` }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Could not delete announcement.');
+    await loadAnnouncements();
+    showToast('Announcement deleted.', 'success');
+  } catch (error) {
+    showToast(error.message || 'Delete failed.', 'error');
+  }
 }
 
 function addGroup() {
