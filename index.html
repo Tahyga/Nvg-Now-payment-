@@ -2345,24 +2345,10 @@ function renderPlans() {
 renderPlans();
 
 function selectPlan(kind, index) {
-  const t = (kind === 'Trading' ? tradingTiers : miningTiers)[index];
-  const field = document.getElementById((kind === 'Trading' ? 'tradeAmount' : 'mineAmount') + index);
-  const amount = Number(field.value);
-
-  if (!Number.isFinite(amount) || amount < t.min || amount > t.max) {
-    return showToast(`Please enter an amount between $${t.min} and $${t.max} USDT.`, 'error');
-  }
-  if (amount > walletState.available) {
-    return showToast('Insufficient available balance. Please make a deposit in your Wallet first.', 'error');
-  }
-
-  walletState.available -= amount;
-  walletState.locked += amount;
-  updateWalletUI();
-  addHistory(`${kind} Contract #${index + 1}`, amount, `Locked • indicative ${t.rate}% daily rate; not a guaranteed or withdrawable return`);
-  showToast(`${kind} Contract activated with $${amount.toFixed(2)} USDT!`, 'success');
-  field.value = '';
-  if (kind === 'Mining') startMining(t.hashrate);
+  // Plan activation is paused until server-side balance accounting and
+  // verified funding are connected. Never deduct funds in browser-only state.
+  showToast('Plan activation is temporarily unavailable while secure account balance and contract processing are being connected. No funds were deducted.', 'info');
+  return;
 }
 
 function startMining(customHashrate = '335.00 TH/s') {
