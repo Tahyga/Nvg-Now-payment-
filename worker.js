@@ -7,10 +7,15 @@ function json(data, status = 200, extra = {}) {
 }
 function corsHeaders(request, env) {
   const origin = request.headers.get("Origin") || "";
-  const allowed = origin === env.APP_ORIGIN ? origin : "null";
+  const allowedOrigins = new Set([
+    env.APP_ORIGIN,
+    "https://nvgmining-com.misterabout2.workers.dev",
+    "https://nvg-project.misterabout2.workers.dev"
+  ].filter(Boolean));
+  const allowed = allowedOrigins.has(origin) ? origin : "null";
   return {
     "access-control-allow-origin": allowed,
-    "access-control-allow-methods": "GET,POST,OPTIONS",
+    "access-control-allow-methods": "GET,POST,DELETE,OPTIONS",
     "access-control-allow-headers": "authorization,content-type,x-nowpayments-sig",
     "vary": "Origin"
   };
