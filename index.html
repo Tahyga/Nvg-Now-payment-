@@ -2640,7 +2640,14 @@ function generateSmartAiResponse(query) {
   if (/withdraw|retr|retire|payout|cashout|cash out|minimum withdraw/.test(q)) {
     if (isCreole) {
       return `💸 Règ Retrè NVG MINING:\n• Minimòm retrè a se $1.00 USDT.\n• Règ Enpòtan: Kapital ou envesti nan plan yo rete bloke jiskaske kontra a fini. Sèlman pwofi akimile yo ak bonis Lucky Spin yo ki ka retire.\n• Ale nan Wallet → Withdraw, mete adrès TRC20 oswa BEP20 ou a, epi API ${apiCfg.provider} a ap trete peman an otomatikman.`;
-  return `🤖 Here is how NVG MINING works regarding "${query}":\n• Wallet: Deposit from $${MIN_DEPOSIT_USDT.toFixed(2)} USDT (TRC20/BEP20). Principal stays locked in active plans; withdraw accumulated profits starting at $1 USDT.\n• Plans & Mining: Earn 5% to 10% daily on eligible weekdays (Monday–Friday; paused Saturday & Sunday).\n• Lucky Spin & Team: Win daily USDT rewards on the Wheel and earn 10% (Level 1) + 2% (Level 2) referral bonuses.\n\nAsk me specifically about Deposit, Withdraw, Mining, Plans, Wheel, Team, or My Balance for exact details!`;
+  return `🤖 NVG MINING information for "${query}":
+• Minimum deposit: $10 USDT (TRC20/BEP20).
+• Mining plan range: $10–$999. Trading plan range: $100–$9,999.
+• Plan activation, real mining, and real plan payouts are not enabled yet.
+• Lucky Wheel first-spin $0.10 is demo-only. Later rewards must come from earned referral bonuses and need server-side claim processing.
+• Indicative rates are not guaranteed returns.
+
+Ask about deposits, account records, plans, Lucky Wheel, referrals, or assistance!`;
 }
     return `💸 NVG MINING Withdrawal Rules:\n• Minimum withdrawal: $1.00 USDT.\n• Profit-Only Policy: Principal invested in active contracts remains locked during the contract term. Only accumulated profits and Lucky Spin bonuses can be withdrawn.\n• Go to Wallet → Withdraw, select TRC20 or BEP20, enter your wallet address, and submit for ${apiCfg.autoWithdraw ? 'instant automatic API payout' : 'review'}.`;
   }
@@ -2674,9 +2681,12 @@ function generateSmartAiResponse(query) {
     return `👥 NVG Referral & Team Program:\n• Level 1 (Direct Referrals): 10% commission bonus\n• Level 2 (Second-Generation Referrals): 2% commission bonus\n• Your Personal Invitation Code: ${refCode}\n• Share your code so new users can enter it during registration.`;
   }
 
-  // 8. Lucky Spin Wheel
+  // 8. Lucky Wheel
   if (/wheel|spin|lucky|reward|woulet|woulèt|roue|prize/.test(q)) {
-    return `🎡 NVG Lucky Spin Wheel:\n• Accessible both on the Home screen and in the Wheel tab.\n• Spin once per day to win instant USDT prizes ($0.10 up to $5.00 USDT).\n• After spinning, click "CLAIM REWARD" to credit the prize directly to your Available Balance and Withdrawable Profit.`;
+    return `🎡 NVG Lucky Wheel:
+• Open it from the Lucky Wheel button; it is no longer displayed on Home.
+• First-spin preview: $0.10 (demo only; it is not credited to the wallet).
+• Later rewards must come only from referral bonuses actually earned and available in the secure server ledger. Server-side claim processing is not enabled yet.`;
   }
 
   // 9. Account Registration & Admin
