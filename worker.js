@@ -243,6 +243,10 @@ async function setupTelegramWebhook(request, env) {
   return json({ ok: true, webhook_registered: true, bot: "@Nvg_supportbot" });
 }
 
+function telegramSetupPage() {
+  return new Response(`<!doctype html><html lang="ht"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Aktive NVG Telegram</title><body style="font:16px system-ui;max-width:520px;margin:48px auto;padding:20px;color:#172033"><h2>Aktive bot NVG Support</h2><p>Antre sekrè webhook 32 karaktè ou te mete nan Cloudflare. Pa antre token BotFather la.</p><input id="secret" type="password" autocomplete="off" placeholder="TELEGRAM_WEBHOOK_SECRET" style="box-sizing:border-box;width:100%;padding:14px;border:1px solid #aaa;border-radius:8px"><button id="go" style="margin-top:14px;padding:13px 18px;border:0;border-radius:8px;background:#1769e0;color:white">Konekte Telegram</button><p id="result"></p><script>document.getElementById('go').onclick=async()=>{const b=document.getElementById('go'),s=document.getElementById('secret').value,r=document.getElementById('result');if(!s){r.textContent='Antre sekrè a anvan.';return;}b.disabled=true;r.textContent='Ap konekte...';try{const x=await fetch('/api/telegram/setup',{method:'POST',headers:{'X-Setup-Secret':s}});const d=await x.json();r.textContent=x.ok&&d.webhook_registered?'Siksè! Bot Telegram lan konekte.':(d.error||'Aktivasyon echwe.');}catch(e){r.textContent='Erè koneksyon. Eseye ankò.';}finally{b.disabled=false;}};</script></body></html>`, {headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store"}});
+}
+
 async function requireAdmin(request, env) {
   const user = await getUser(request, env);
   if (!user?.id || String(user.email || "").toLowerCase() !== "misterabout2@gmail.com") return null;
@@ -333,6 +337,7 @@ export default {
       else if (url.pathname === "/api/ai/chat" && request.method === "POST") response = await aiChat(request, env);
       else if (url.pathname === "/api/telegram/webhook" && request.method === "POST") response = await telegramWebhook(request, env);
       else if (url.pathname === "/api/telegram/setup" && request.method === "POST") response = await setupTelegramWebhook(request, env);
+      else if (url.pathname === "/api/telegram/activate" && request.method === "GET") response = telegramSetupPage();
       else if (url.pathname === "/api/account/summary" && request.method === "GET") response = await accountSummary(request, env);
       else if (url.pathname === "/api/admin/stats" && request.method === "GET") response = await adminStats(request, env);
       else if (url.pathname === "/api/withdrawals" && request.method === "POST") response = json({ error: "Automatic withdrawals are disabled until NOWPayments Mass Payouts and 2FA are configured." }, 501);
