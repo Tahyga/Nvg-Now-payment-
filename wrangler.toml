@@ -8,3 +8,6 @@ SUPABASE_URL = "https://plpxwxombkoxonpgainp.supabase.co"
 SUPABASE_ANON_KEY = "sb_publishable_uxELnALWw6b3yBJvI2WnJw_2kPlao2S"
 APP_ORIGIN = "https://nvgmining-com.misterabout2.workers.dev"
 WORKER_BASE_URL = "https://nvg-payments-api.misterabout2.workers.dev"
+
+[ai]
+binding = "AI"
