@@ -168,6 +168,61 @@ async function handleIpn(request, env) {
   }
   return new Response("OK", { status: 200 });
 }
+
+const NVG_AI_SYSTEM = `You are the official NVG MINING support assistant. Reply clearly and politely in the language the user uses (Haitian Creole, French, or English). You may explain how the website interface works, but never claim that a payment was received, a withdrawal was sent, a mining operation is real, a plan is activated, or a profit is guaranteed unless verified by trusted server data. Do not promise investment returns. If asked about account balances or payment status, explain that the assistant cannot inspect live private account data and direct the user to the account dashboard or human support. Never ask for passwords, private keys, seed phrases, API keys, or Telegram tokens. If uncertain, say so and suggest contacting human support. Keep answers concise.`;
+async function generateAiReply(env, message, history = []) {
+  if (!env.AI || typeof env.AI.run !== "function") throw new Error("Workers AI binding is not configured.");
+  const messages = [
+    { role: "system", content: NVG_AI_SYSTEM },
+    ...history.slice(-8).filter(x => x && ["user","assistant"].includes(x.role) && typeof x.content === "string").map(x => ({ role:x.role, content:x.content.slice(0,1500) })),
+    { role: "user", content: String(message).slice(0,2000) }
+  ];
+  const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", { messages, max_tokens: 450, temperature: 0.35 });
+  const answer = result?.response || result?.result?.response || "";
+  return String(answer).trim() || "Mwen pa rive prepare yon repons kounye a. Tanpri eseye ankò oswa kontakte ekip sipò a.";
+}
+async function aiChat(request, env) {
+  const user = await getUser(request, env);
+  if (!user?.id) return json({ error: "Please sign in with your NVG account first." }, 401);
+  const body = await readJson(request);
+  const message = String(body.message || "").trim();
+  if (!message || message.length > 2000) return json({ error: "Write a question of up to 2000 characters." }, 400);
+  const history = Array.isArray(body.history) ? body.history : [];
+  try {
+    return json({ reply: await generateAiReply(env, message, history) });
+  } catch (error) {
+    console.error("NVG AI error", error);
+    return json({ error: "AI assistant is temporarily unavailable. Please try again or contact human support." }, 503);
+  }
+}
+async function telegramWebhook(request, env) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) return new Response("Telegram is not configured", { status: 503 });
+  if (request.headers.get("X-Telegram-Bot-Api-Secret-Token") !== env.TELEGRAM_WEBHOOK_SECRET) return new Response("Forbidden", { status: 403 });
+  const update = await readJson(request);
+  const msg = update?.message;
+  const chatId = msg?.chat?.id;
+  const incoming = String(msg?.text || "").trim();
+  if (!chatId || !incoming || incoming.startsWith("/start")) {
+    if (chatId) await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
+      method:"POST", headers:{"content-type":"application/json"},
+      body:JSON.stringify({chat_id:chatId,text:"Byenveni nan NVG MINING Support! Poze m kesyon ou an. Pou sipò ak yon ajan, tanpri itilize seksyon Assistance sou sit la."})
+    });
+    return new Response("OK");
+  }
+  let reply;
+  try { reply = await generateAiReply(env, incoming); }
+  catch (error) {
+    console.error("NVG Telegram AI error", error);
+    reply = "Asistan AI a pa disponib pou kounye a. Tanpri eseye ankò pita.";
+  }
+  const sent = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
+    method:"POST", headers:{"content-type":"application/json"},
+    body:JSON.stringify({chat_id:chatId,text:reply.slice(0,3900)})
+  });
+  if (!sent.ok) console.error("Telegram sendMessage failed", sent.status);
+  return new Response("OK");
+}
+
 async function requireAdmin(request, env) {
   const user = await getUser(request, env);
   if (!user?.id || String(user.email || "").toLowerCase() !== "misterabout2@gmail.com") return null;
@@ -255,6 +310,8 @@ export default {
       else if (url.pathname === "/api/announcements" && request.method === "GET") response = await listAnnouncements(request, env);
       else if (url.pathname === "/api/admin/announcements" && request.method === "POST") response = await createAnnouncement(request, env);
       else if (url.pathname.startsWith("/api/admin/announcements/") && request.method === "DELETE") response = await deleteAnnouncement(request, env, url.pathname.split("/").pop());
+      else if (url.pathname === "/api/ai/chat" && request.method === "POST") response = await aiChat(request, env);
+      else if (url.pathname === "/api/telegram/webhook" && request.method === "POST") response = await telegramWebhook(request, env);
       else if (url.pathname === "/api/account/summary" && request.method === "GET") response = await accountSummary(request, env);
       else if (url.pathname === "/api/admin/stats" && request.method === "GET") response = await adminStats(request, env);
       else if (url.pathname === "/api/withdrawals" && request.method === "POST") response = json({ error: "Automatic withdrawals are disabled until NOWPayments Mass Payouts and 2FA are configured." }, 501);
