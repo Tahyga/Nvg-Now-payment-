@@ -2723,38 +2723,48 @@ Ask about deposits, account records, plans, Lucky Wheel, referrals, or assistanc
   return `🤖 Here is how NVG MINING works regarding "${query}":\n• Wallet: Deposit from $5 USDT (TRC20/BEP20). Principal stays locked in active plans; withdraw accumulated profits starting at $1 USDT.\n• Plans & Mining: Earn 5% to 10% daily on eligible weekdays (Monday–Friday; paused Saturday & Sunday).\n• Lucky Spin & Team: Win daily USDT rewards on the Wheel and earn 10% (Level 1) + 2% (Level 2) referral bonuses.\n\nAsk me specifically about Deposit, Withdraw, Mining, Plans, Wheel, Team, or My Balance for exact details!`;
 }
 
-function sendChat() {
+let nvgAiHistory = [];
+async function sendChat() {
   const input = document.getElementById('chatInput');
   if (!input || !input.value.trim()) return;
   const q = input.value.trim();
   const box = document.getElementById('chatMessages');
-
-  // Append user message
   const u = document.createElement('div');
   u.className = 'message mine';
   u.textContent = q;
   box.appendChild(u);
   input.value = '';
   box.scrollTop = box.scrollHeight;
-
-  // Show AI typing indicator
   const typingBubble = document.createElement('div');
   typingBubble.className = 'message';
-  typingBubble.innerHTML = '<div class="typing-dots"><span></span><span></span><span></span></div>';
+  typingBubble.textContent = 'NVG AI ap reflechi…';
   box.appendChild(typingBubble);
   box.scrollTop = box.scrollHeight;
-
-  setTimeout(() => {
-    const replyText = generateSmartAiResponse(q);
-    typingBubble.innerHTML = `🤖 <b>NVG AI:</b> ${escapeHtml(replyText)}`;
-    box.scrollTop = box.scrollHeight;
-
-    inboxMessages.push({ q, a: replyText });
-    document.getElementById('msgTotal').textContent = inboxMessages.length;
-    document.getElementById('adminMessages').innerHTML = inboxMessages.map((m, i) =>
-      `<div class="message"><b>#${i + 1}</b> ${escapeHtml(m.q)}<br><small class="muted">${escapeHtml(m.a)}</small></div>`
-    ).join('');
-  }, 550);
+  try {
+    if (!supabaseReady || !supabaseClient) throw new Error('Tanpri konekte sou kont NVG ou an.');
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session?.access_token) throw new Error('Sesyon ou fini. Tanpri konekte ankò.');
+    const response = await fetch(PAYMENT_API_BASE + '/api/ai/chat', {
+      method:'POST',
+      headers:{'Content-Type':'application/json', Authorization:'Bearer ' + session.access_token},
+      body:JSON.stringify({message:q,history:nvgAiHistory})
+    });
+    const data = await response.json().catch(()=>({}));
+    if (!response.ok) throw new Error(data.error || 'AI a pa disponib kounye a.');
+    const replyText = String(data.reply || 'Mwen pa gen repons pou kounye a.');
+    typingBubble.textContent = '🤖 NVG AI: ' + replyText;
+    nvgAiHistory = [...nvgAiHistory,{role:'user',content:q},{role:'assistant',content:replyText}].slice(-10);
+    if (Array.isArray(inboxMessages)) {
+      inboxMessages.push({q,a:replyText});
+      const total=document.getElementById('msgTotal');
+      const admin=document.getElementById('adminMessages');
+      if(total) total.textContent=inboxMessages.length;
+      if(admin) admin.innerHTML=inboxMessages.map((m,i)=>'<div class="message"><b>#'+(i+1)+'</b> '+escapeHtml(m.q)+'<br><small class="muted">'+escapeHtml(m.a)+'</small></div>').join('');
+    }
+  } catch (error) {
+    typingBubble.textContent = '⚠️ ' + (error.message || 'AI a pa disponib.');
+  }
+  box.scrollTop = box.scrollHeight;
 }
 
 function getOwnerLinks() {
