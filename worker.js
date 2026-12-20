@@ -223,6 +223,26 @@ async function telegramWebhook(request, env) {
   return new Response("OK");
 }
 
+async function setupTelegramWebhook(request, env) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_WEBHOOK_SECRET) {
+    return json({ error: "Telegram secrets are not configured." }, 503);
+  }
+  const supplied = request.headers.get("X-Setup-Secret") || "";
+  if (supplied !== env.TELEGRAM_WEBHOOK_SECRET) return json({ error: "Forbidden." }, 403);
+  const webhookUrl = "https://nvg-payments-api.misterabout2.workers.dev/api/telegram/webhook";
+  const response = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/setWebhook", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ url: webhookUrl, secret_token: env.TELEGRAM_WEBHOOK_SECRET, allowed_updates: ["message"] })
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result.ok !== true) {
+    console.error("Telegram setWebhook failed", response.status, result.description || "unknown error");
+    return json({ error: "Telegram could not register the webhook.", telegram_ok: false }, 502);
+  }
+  return json({ ok: true, webhook_registered: true, bot: "@Nvg_supportbot" });
+}
+
 async function requireAdmin(request, env) {
   const user = await getUser(request, env);
   if (!user?.id || String(user.email || "").toLowerCase() !== "misterabout2@gmail.com") return null;
@@ -312,6 +332,7 @@ export default {
       else if (url.pathname.startsWith("/api/admin/announcements/") && request.method === "DELETE") response = await deleteAnnouncement(request, env, url.pathname.split("/").pop());
       else if (url.pathname === "/api/ai/chat" && request.method === "POST") response = await aiChat(request, env);
       else if (url.pathname === "/api/telegram/webhook" && request.method === "POST") response = await telegramWebhook(request, env);
+      else if (url.pathname === "/api/telegram/setup" && request.method === "POST") response = await setupTelegramWebhook(request, env);
       else if (url.pathname === "/api/account/summary" && request.method === "GET") response = await accountSummary(request, env);
       else if (url.pathname === "/api/admin/stats" && request.method === "GET") response = await adminStats(request, env);
       else if (url.pathname === "/api/withdrawals" && request.method === "POST") response = json({ error: "Automatic withdrawals are disabled until NOWPayments Mass Payouts and 2FA are configured." }, 501);
