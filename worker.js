@@ -206,11 +206,12 @@ function getNvgGuideKey(text) {
   if (/wallet|deposit|depo|withdraw|retrè|retrait|peman|payment/.test(s)) return "wallet";
   if (/mining|miner|asic|mine|minaj|minè/.test(s)) return "mining";
   if (/team|referral|refer|referans|ekip|envitasyon/.test(s)) return "team";
+  if (/assistance|support|chat|help|aide|asistans|kesyon/.test(s)) return "assistance";
   if (/home|dashboard|accueil|paj prensipal|akèy/.test(s)) return "home";
   return null;
 }
 async function loadNvgGuideImage(section) {
-  const allowed = new Set(["register","wallet","home","mining","team"]);
+  const allowed = new Set(["register","wallet","home","mining","team","assistance"]);
   if (!allowed.has(section)) return null;
   const url = "https://raw.githubusercontent.com/Tahyga/Nvg-Now-payment-/main/screenshots/" + section + ".jpg.b64";
   const response = await fetch(url, { cf: { cacheTtl: 3600 } });
@@ -293,7 +294,7 @@ async function telegramWebhook(request, env) {
   });
   if (!sent.ok) console.error("Telegram sendMessage failed", sent.status);
   if (guide) {
-    const labels = {register:"Enskripsyon NVG MINING",wallet:"Wallet ak depo/retrè NVG",home:"Paj prensipal NVG MINING",mining:"Seksyon Mining / ASIC NVG",team:"Seksyon Ekip ak Referral NVG"};
+    const labels = {register:"Enskripsyon NVG MINING",wallet:"Wallet ak depo/retrè NVG",home:"Paj prensipal NVG MINING",mining:"Seksyon Mining / ASIC NVG",team:"Seksyon Ekip ak Referral NVG",assistance:"Seksyon Assistance NVG"};
     try { await sendNvgGuidePhoto(env, chatId, guide, labels[guide] || "NVG MINING"); }
     catch (error) { console.error("NVG guide photo error", error); }
   }
