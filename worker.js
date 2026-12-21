@@ -177,7 +177,7 @@ async function generateAiReply(env, message, history = []) {
     ...history.slice(-8).filter(x => x && ["user","assistant"].includes(x.role) && typeof x.content === "string").map(x => ({ role:x.role, content:x.content.slice(0,1500) })),
     { role: "user", content: String(message).slice(0,2000) }
   ];
-  const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct", { messages, max_tokens: 450, temperature: 0.35 });
+  const result = await env.AI.run("@cf/meta/llama-3.1-8b-instruct-fast", { messages, max_tokens: 450, temperature: 0.35 });
   const answer = result?.response || result?.result?.response || "";
   return String(answer).trim() || "Mwen pa rive prepare yon repons kounye a. Tanpri eseye ankò oswa kontakte ekip sipò a.";
 }
