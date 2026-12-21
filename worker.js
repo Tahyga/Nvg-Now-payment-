@@ -172,7 +172,7 @@ async function handleIpn(request, env) {
 const NVG_AI_SYSTEM = `You are the official NVG MINING website and support assistant.
 LANGUAGE: Keep replying in the language the user started the conversation in: Haitian Creole, French, or English. In website chat, use the earliest user message in history as the language anchor. In Telegram, use the saved language hint; if there is none, detect it from the first message and retain it for the chat. Do not switch because of a short copied phrase.
 OFFICIAL SITE GUIDE:
-- Website: https://nvgmining-com.misterabout2.workers.dev/
+- Website: https://nvg-project.misterabout2.workers.dev/
 - Registration/login: https://nvgmining-com.misterabout2.workers.dev/#auth . Open the site and choose Create Account / Créer un Compte. Registration asks for full name, email, country, WhatsApp or Telegram number, optional referral code, and secret code.
 - Main sections after login: Home, Wallet, Investment/ASIC, Trading, Team/Referral, Lucky Wheel, Assistance.
 - Deposits start in Wallet. The payment API minimum is 10 USD and supported networks are USDT TRC20 and BEP20. Send only the exact amount shown on the invoice using the same network. Refreshing the page does not prove payment; only verified payment notification can confirm it.
@@ -204,11 +204,13 @@ function getNvgGuideKey(text) {
   if (!asksForImage) return null;
   if (/register|registration|sign.?up|create account|enskrips|enskri|kreye kont|kont mwen/.test(s)) return "register";
   if (/wallet|deposit|depo|withdraw|retrè|retrait|peman|payment/.test(s)) return "wallet";
+  if (/mining|miner|asic|mine|minaj|minè/.test(s)) return "mining";
+  if (/team|referral|refer|referans|ekip|envitasyon/.test(s)) return "team";
   if (/home|dashboard|accueil|paj prensipal|akèy/.test(s)) return "home";
   return null;
 }
 async function loadNvgGuideImage(section) {
-  const allowed = new Set(["register","wallet","home"]);
+  const allowed = new Set(["register","wallet","home","mining","team"]);
   if (!allowed.has(section)) return null;
   const url = "https://raw.githubusercontent.com/Tahyga/Nvg-Now-payment-/main/screenshots/" + section + ".jpg.b64";
   const response = await fetch(url, { cf: { cacheTtl: 3600 } });
@@ -291,7 +293,7 @@ async function telegramWebhook(request, env) {
   });
   if (!sent.ok) console.error("Telegram sendMessage failed", sent.status);
   if (guide) {
-    const labels = {register:"Enskripsyon NVG MINING",wallet:"Wallet ak depo/retrè NVG",home:"Paj prensipal NVG MINING"};
+    const labels = {register:"Enskripsyon NVG MINING",wallet:"Wallet ak depo/retrè NVG",home:"Paj prensipal NVG MINING",mining:"Seksyon Mining / ASIC NVG",team:"Seksyon Ekip ak Referral NVG"};
     try { await sendNvgGuidePhoto(env, chatId, guide, labels[guide] || "NVG MINING"); }
     catch (error) { console.error("NVG guide photo error", error); }
   }
