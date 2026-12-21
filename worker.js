@@ -198,6 +198,45 @@ async function generateAiReply(env, message, history = [], languageHint = "") {
   const answer = result?.response || result?.result?.response || "";
   return String(answer).trim() || "Mwen pa rive prepare yon repons kounye a. Tanpri eseye ankò oswa kontakte ekip sipò a.";
 }
+function getNvgGuideKey(text) {
+  const s = String(text || "").toLowerCase();
+  const asksForImage = /screenshot|screen shot|foto|photo|image|imaj|montre|show me|see the page|visual|picture|capture d.?écran|affiche moi|voye m|montre m/.test(s);
+  if (!asksForImage) return null;
+  if (/register|registration|sign.?up|create account|enskrips|enskri|kreye kont|kont mwen/.test(s)) return "register";
+  if (/wallet|deposit|depo|withdraw|retrè|retrait|peman|payment/.test(s)) return "wallet";
+  if (/home|dashboard|accueil|paj prensipal|akèy/.test(s)) return "home";
+  return null;
+}
+async function loadNvgGuideImage(section) {
+  const allowed = new Set(["register","wallet","home"]);
+  if (!allowed.has(section)) return null;
+  const url = "https://raw.githubusercontent.com/Tahyga/Nvg-Now-payment-/main/screenshots/" + section + ".jpg.b64";
+  const response = await fetch(url, { cf: { cacheTtl: 3600 } });
+  if (!response.ok) return null;
+  const encoded = (await response.text()).trim();
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(encoded)) return null;
+  const binary = atob(encoded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i=0;i<binary.length;i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+async function sendNvgGuidePhoto(env, chatId, section, caption) {
+  const bytes = await loadNvgGuideImage(section);
+  if (!bytes) return false;
+  const form = new FormData();
+  form.set("chat_id", String(chatId));
+  form.set("photo", new Blob([bytes], {type:"image/jpeg"}), "nvg-" + section + ".jpg");
+  form.set("caption", caption.slice(0,900));
+  const response = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendPhoto", {method:"POST",body:form});
+  if (!response.ok) console.error("Telegram sendPhoto failed", response.status);
+  return response.ok;
+}
+async function serveNvgGuideImage(url) {
+  const section = url.searchParams.get("section") || "";
+  const bytes = await loadNvgGuideImage(section);
+  if (!bytes) return new Response("Guide image not found", {status:404});
+  return new Response(bytes, {headers:{"content-type":"image/jpeg","cache-control":"public, max-age=3600"}});
+}
 async function aiChat(request, env) {
   const user = await getUser(request, env);
   if (!user?.id) return json({ error: "Please sign in with your NVG account first." }, 401);
@@ -208,7 +247,10 @@ async function aiChat(request, env) {
   try {
     const firstUser = history.find(x => x && x.role === "user" && typeof x.content === "string")?.content || message;
     const language = detectNvgLanguage(firstUser);
-    return json({ reply: await generateAiReply(env, message, history, language) });
+    const reply = await generateAiReply(env, message, history, language);
+    const guide = getNvgGuideKey(message);
+    const image_url = guide ? new URL("/api/ai/guide-image?section=" + guide, request.url).toString() : null;
+    return json({ reply, image_url });
   } catch (error) {
     console.error("NVG AI error", error);
     return json({ error: "AI assistant is temporarily unavailable. Please try again or contact human support." }, 503);
@@ -242,11 +284,17 @@ async function telegramWebhook(request, env) {
     console.error("NVG Telegram AI error", error);
     reply = "Asistan AI a pa disponib pou kounye a. Tanpri eseye ankò pita.";
   }
+  const guide = getNvgGuideKey(incoming);
   const sent = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
     method:"POST", headers:{"content-type":"application/json"},
     body:JSON.stringify({chat_id:chatId,text:reply.slice(0,3900)})
   });
   if (!sent.ok) console.error("Telegram sendMessage failed", sent.status);
+  if (guide) {
+    const labels = {register:"Enskripsyon NVG MINING",wallet:"Wallet ak depo/retrè NVG",home:"Paj prensipal NVG MINING"};
+    try { await sendNvgGuidePhoto(env, chatId, guide, labels[guide] || "NVG MINING"); }
+    catch (error) { console.error("NVG guide photo error", error); }
+  }
   return new Response("OK");
 }
 
@@ -362,6 +410,7 @@ export default {
       else if (url.pathname === "/api/admin/announcements" && request.method === "POST") response = await createAnnouncement(request, env);
       else if (url.pathname.startsWith("/api/admin/announcements/") && request.method === "DELETE") response = await deleteAnnouncement(request, env, url.pathname.split("/").pop());
       else if (url.pathname === "/api/ai/chat" && request.method === "POST") response = await aiChat(request, env);
+      else if (url.pathname === "/api/ai/guide-image" && request.method === "GET") response = await serveNvgGuideImage(url);
       else if (url.pathname === "/api/telegram/webhook" && request.method === "POST") response = await telegramWebhook(request, env);
       else if (url.pathname === "/api/telegram/setup" && request.method === "POST") response = await setupTelegramWebhook(request, env);
       else if (url.pathname === "/api/telegram/activate" && request.method === "GET") response = telegramSetupPage();
