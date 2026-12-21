@@ -2753,6 +2753,14 @@ async function sendChat() {
     if (!response.ok) throw new Error(data.error || 'AI a pa disponib kounye a.');
     const replyText = String(data.reply || 'Mwen pa gen repons pou kounye a.');
     typingBubble.textContent = '🤖 NVG AI: ' + replyText;
+    if (data.image_url) {
+      const guideImage = document.createElement('img');
+      guideImage.src = data.image_url;
+      guideImage.alt = 'NVG MINING screenshot guide';
+      guideImage.loading = 'lazy';
+      guideImage.style.cssText = 'display:block;width:100%;max-width:320px;height:auto;margin-top:10px;border:1px solid rgba(255,255,255,.18);border-radius:12px;';
+      typingBubble.appendChild(guideImage);
+    }
     nvgAiHistory = [...nvgAiHistory,{role:'user',content:q},{role:'assistant',content:replyText}].slice(-10);
     if (Array.isArray(inboxMessages)) {
       inboxMessages.push({q,a:replyText});
