@@ -1683,6 +1683,20 @@ input:checked + .slider:before {
     <p id="adminStatsNote" class="notice">Local browser statistics only.</p>
   </div>
 
+  <div class="card" id="adminUserManager" style="border-color:var(--gold)">
+    <div class="row" style="align-items:center;justify-content:space-between">
+      <h3 class="gold" style="margin:0">👥 User Management</h3>
+      <span class="badge-status badge-ok" id="adminUserCount">0 users</span>
+    </div>
+    <p class="notice">Wè non, email, telefòn ak dat enskripsyon itilizatè yo. Ou kapab bay oswa retire dwa Admin. Se sèlman administratè ki gen dwa itilize seksyon sa a.</p>
+    <div class="row" style="gap:8px;align-items:center">
+      <input id="adminUserSearch" placeholder="Chèche non, email oswa telefòn..." style="margin:0;min-width:0;flex:1">
+      <button class="btn dark" style="width:auto;white-space:nowrap;padding:12px 14px" onclick="loadAdminUsers()">Search</button>
+    </div>
+    <button class="btn dark" onclick="loadAdminUsers()" style="margin-top:10px">↻ Refresh users</button>
+    <div id="adminUsersList" style="margin-top:14px"><p class="notice">Peze Refresh users pou chaje lis la.</p></div>
+  </div>
+
   <div class="card" id="adminSupportInbox" style="border-color:var(--gold)">
     <div class="row">
       <h3 class="gold" style="margin:0">💬 Customer Support Inbox</h3>
@@ -2076,7 +2090,28 @@ document.getElementById('login').onsubmit = async function(e) {
    4. APP INITIALIZATION & ADMIN ROLE CHECK (misterabout2@gmail.com)
    ========================================================= */
 function isAdminUser() {
-  return account && account.email && account.email.trim().toLowerCase() === ADMIN_EMAIL;
+  return !!(account && (account.is_admin === true || (account.email && account.email.trim().toLowerCase() === ADMIN_EMAIL)));
+}
+
+async function refreshCurrentUserRole() {
+  if (!account || !account.id || !supabaseReady || !supabaseClient) return;
+  try {
+    const {data,error} = await supabaseClient.from('profiles').select('is_admin,phone,banned').eq('id',account.id).maybeSingle();
+    if (error) throw error;
+    account.is_admin = data?.is_admin === true || account.email?.trim().toLowerCase() === ADMIN_EMAIL;
+    if (data?.phone) account.phone = data.phone;
+    const adminCard = document.getElementById('adminProfileCard');
+    const adminBadge = document.getElementById('adminBadgePill');
+    const roleBadge = document.getElementById('profileRoleBadge');
+    if (adminCard) adminCard.classList.toggle('hidden', !isAdminUser());
+    if (adminBadge) adminBadge.classList.toggle('hidden', !isAdminUser());
+    if (roleBadge) roleBadge.innerHTML = isAdminUser()
+      ? '<span class="badge-status badge-ok">👑 ADMINISTRATOR</span>'
+      : '<span class="tag">VERIFIED MEMBER</span>';
+    if (isAdminUser()) refreshAdminStats();
+  } catch (error) {
+    console.warn('Admin role could not be refreshed:', error);
+  }
 }
 
 function openApp() {
@@ -2119,6 +2154,7 @@ function openApp() {
   loadAccountSummary();
   loadAnnouncements();
   loadMarket();
+  refreshCurrentUserRole();
 }
 
 async function logout() {
@@ -2143,7 +2179,10 @@ function go(id) {
   window.scrollTo(0, 0);
   if (id === 'home') loadMarket();
   if (id === 'support') loadSupportThread();
-  if (id === 'admin' && isAdminUser()) loadAdminSupportInbox();
+  if (id === 'admin' && isAdminUser()) {
+    loadAdminSupportInbox();
+    loadAdminUsers();
+  }
 }
 
 /* =========================================================
@@ -2802,6 +2841,61 @@ async function sendChat() {
     typingBubble.textContent = '⚠️ ' + (error.message || 'AI a pa disponib.');
   }
   box.scrollTop = box.scrollHeight;
+}
+
+async function loadAdminUsers() {
+  const list = document.getElementById('adminUsersList');
+  const count = document.getElementById('adminUserCount');
+  if (!list || !isAdminUser() || !supabaseReady || !supabaseClient) return;
+  list.innerHTML = '<p class="notice">Ap chaje itilizatè yo...</p>';
+  try {
+    const search = (document.getElementById('adminUserSearch')?.value || '').trim();
+    const {data,error} = await supabaseClient.rpc('nvg_admin_list_users',{p_search:search || null});
+    if (error) throw error;
+    const users = data || [];
+    if (count) count.textContent = users.length + (users.length === 1 ? ' user' : ' users');
+    if (!users.length) {
+      list.innerHTML = '<p class="notice">Pa jwenn okenn itilizatè.</p>';
+      return;
+    }
+    list.innerHTML = users.map(user => {
+      const isSelf = user.user_id === account.id;
+      const role = user.is_admin
+        ? '<span class="badge-status badge-ok">👑 ADMIN</span>'
+        : '<span class="tag">MEMBER</span>';
+      const action = isSelf
+        ? '<span class="notice">Kont ou</span>'
+        : '<button class="btn '+(user.is_admin?'dark':'goldbtn')+'" style="width:auto;padding:9px 12px" onclick="setUserAdminRole(\''+user.user_id+'\','+(!user.is_admin)+')">'+(user.is_admin?'Retire Admin':'Mete Admin')+'</button>';
+      const joined = user.created_at ? new Date(user.created_at).toLocaleDateString() : '—';
+      return '<div class="card" style="margin:10px 0;padding:14px;border:1px solid rgba(255,255,255,.12)">'+
+        '<div class="row" style="justify-content:space-between;align-items:center"><b>'+escapeHtml(user.full_name || 'San non')+'</b>'+role+'</div>'+
+        '<div style="margin-top:8px;overflow-wrap:anywhere"><small class="muted">Email:</small> '+escapeHtml(user.email || '—')+'</div>'+
+        '<div><small class="muted">Telefòn:</small> '+escapeHtml(user.phone || '—')+'</div>'+
+        '<div><small class="muted">Enskri:</small> '+escapeHtml(joined)+'</div>'+
+        '<div style="margin-top:10px">'+action+'</div></div>';
+    }).join('');
+  } catch (error) {
+    list.innerHTML = '<p class="notice">⚠️ Pa kapab chaje itilizatè yo: '+escapeHtml(error.message || 'Erè')+'</p>';
+  }
+}
+
+async function setUserAdminRole(userId, makeAdmin) {
+  if (!isAdminUser()) return showToast('Aksè sa a rezève pou administratè.', 'error');
+  const promptText = makeAdmin
+    ? 'Èske ou vle bay itilizatè sa a dwa Admin? Li pral kapab antre nan Admin Panel.'
+    : 'Èske ou vle retire dwa Admin itilizatè sa a?';
+  if (!window.confirm(promptText)) return;
+  try {
+    const {error} = await supabaseClient.rpc('nvg_admin_set_user_admin',{
+      p_user_id:userId,
+      p_make_admin:makeAdmin
+    });
+    if (error) throw error;
+    showToast(makeAdmin ? 'Dwa Admin aktive.' : 'Dwa Admin retire.', 'success');
+    await loadAdminUsers();
+  } catch (error) {
+    showToast('Chanjman an pa fèt: '+(error.message || 'Erè'), 'error');
+  }
 }
 
 async function getCurrentAuthSession() {
