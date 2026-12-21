@@ -2850,9 +2850,14 @@ async function loadAdminUsers() {
   list.innerHTML = '<p class="notice">Ap chaje itilizatè yo...</p>';
   try {
     const search = (document.getElementById('adminUserSearch')?.value || '').trim();
-    const {data,error} = await supabaseClient.rpc('nvg_admin_list_users',{p_search:search || null});
-    if (error) throw error;
-    const users = data || [];
+    const session = await getCurrentAuthSession();
+    const response = await fetch(PAYMENT_API_BASE + '/api/admin/users' + (search ? '?search=' + encodeURIComponent(search) : ''), {
+      method: 'GET',
+      headers: { 'Authorization': 'Bearer ' + session.access_token, 'Accept': 'application/json' }
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || 'Sèvè a pa kapab chaje lis itilizatè yo.');
+    const users = payload.users || [];
     if (count) count.textContent = users.length + (users.length === 1 ? ' user' : ' users');
     if (!users.length) {
       list.innerHTML = '<p class="notice">Pa jwenn okenn itilizatè.</p>';
