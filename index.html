@@ -1541,6 +1541,7 @@ input:checked + .slider:before {
   <h2>🎧 Assistance Center</h2>
   <div class="tabs">
     <button class="selected" onclick="chatTab('direct',this)">🤖 AI Direct Chat</button>
+    <button onclick="chatTab('adminChat',this)">💬 Message Admin</button>
     <button onclick="chatTab('groups',this)">👥 Community Groups</button>
   </div>
   <div id="direct" class="card">
@@ -1574,6 +1575,18 @@ input:checked + .slider:before {
       <button class="btn goldbtn" style="width:86px;padding:13px" onclick="sendChat()">Send</button>
     </div>
   </div>
+  <div id="adminChat" class="card hidden">
+    <h3 class="gold">💬 Direct message to NVG Admin</h3>
+    <p class="notice">Voye yon mesaj prive bay ekip NVG la. Admin nan ap kapab reponn ou dirèkteman isit la.</p>
+    <div id="supportThread" class="chatbox" style="min-height:180px">
+      <div class="message">👋 Ekri kesyon ou a anba a. Repons admin yo ap parèt isit la.</div>
+    </div>
+    <div class="row" style="gap:8px">
+      <input id="supportAdminInput" placeholder="Ekri mesaj ou pou admin..." style="margin:0" onkeydown="if(event.key==='Enter'){event.preventDefault();sendSupportMessage();}">
+      <button class="btn goldbtn" style="width:90px;padding:13px" onclick="sendSupportMessage()">Send</button>
+    </div>
+    <p class="notice" id="supportMessageStatus">Mesaj ou yo vizib sèlman pou ou ak administratè NVG la.</p>
+  </div>
   <div id="groups" class="card hidden">
     <h3 class="gold">NVG Official Groups</h3>
     <div id="supportGroupsList"><p class="muted">Configured community groups will appear here.</p></div>
@@ -1581,7 +1594,7 @@ input:checked + .slider:before {
   <div class="card">
     <h3 class="gold">Direct External Contacts</h3>
     <button class="btn whatsapp" onclick="openCommunity('wa')">WhatsApp Support</button><br><br>
-    <button class="btn telegram" onclick="openCommunity('tg')">Telegram Support</button>
+    <button class="btn telegram" onclick="window.open('https://t.me/Nvg_supportbot','_blank','noopener')">🤖 Chat with NVG Telegram Bot</button>
   </div>
 </section>
 
@@ -1668,6 +1681,16 @@ input:checked + .slider:before {
     </div>
     <button class="btn dark" onclick="refreshAdminStats()">↻ REFRESH STATISTICS</button>
     <p id="adminStatsNote" class="notice">Local browser statistics only.</p>
+  </div>
+
+  <div class="card" id="adminSupportInbox" style="border-color:var(--gold)">
+    <div class="row">
+      <h3 class="gold" style="margin:0">💬 Customer Support Inbox</h3>
+      <span class="badge-status badge-ok" id="supportInboxCount">0 messages</span>
+    </div>
+    <p class="notice">Kesyon kliyan yo ak repons ou yo parèt isit la. Repons ou voye yo ap parèt nan kont kliyan an.</p>
+    <button class="btn dark" onclick="loadAdminSupportInbox()">↻ Refresh inbox</button>
+    <div id="adminSupportInboxList" style="margin-top:12px"><p class="notice">Loading messages...</p></div>
   </div>
 
   <!-- 1. AUTOMATIC DEPOSIT & WITHDRAWAL API CONFIGURATION (NO CODE NEEDED) -->
@@ -2119,6 +2142,8 @@ function go(id) {
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.id === id));
   window.scrollTo(0, 0);
   if (id === 'home') loadMarket();
+  if (id === 'support') loadSupportThread();
+  if (id === 'admin' && isAdminUser()) loadAdminSupportInbox();
 }
 
 /* =========================================================
@@ -2483,9 +2508,13 @@ function walletTab(id, b) {
 }
 
 function chatTab(id, b) {
-  ['direct', 'groups'].forEach(x => document.getElementById(x).classList.toggle('hidden', x !== id));
+  ['direct', 'adminChat', 'groups'].forEach(x => {
+    const panel = document.getElementById(x);
+    if (panel) panel.classList.toggle('hidden', x !== id);
+  });
   b.parentElement.querySelectorAll('button').forEach(x => x.classList.remove('selected'));
   b.classList.add('selected');
+  if (id === 'adminChat') loadSupportThread();
 }
 
 function escapeHtml(s) {
@@ -2773,6 +2802,105 @@ async function sendChat() {
     typingBubble.textContent = '⚠️ ' + (error.message || 'AI a pa disponib.');
   }
   box.scrollTop = box.scrollHeight;
+}
+
+async function getCurrentAuthSession() {
+  if (!supabaseReady || !supabaseClient) throw new Error('Tanpri konekte sou kont NVG ou an.');
+  const {data:{session}} = await supabaseClient.auth.getSession();
+  if (!session?.user?.id) throw new Error('Sesyon ou fini. Tanpri konekte ankò.');
+  return session;
+}
+
+function renderSupportThreadRows(rows, targetId) {
+  const box = document.getElementById(targetId);
+  if (!box) return;
+  if (!rows.length) {
+    box.innerHTML = '<div class="message">👋 Ou poko gen mesaj isit la. Ekri admin nan anba a si ou bezwen èd.</div>';
+    return;
+  }
+  box.innerHTML = rows.map(row => {
+    const mine = row.role === 'user';
+    const who = mine ? 'Ou' : 'NVG Admin';
+    return '<div class="message '+(mine?'mine':'')+'"><b>'+who+'</b><br>'+escapeHtml(row.content||'')+'<br><small class="muted">'+new Date(row.created_at).toLocaleString()+'</small></div>';
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+async function loadSupportThread() {
+  const box = document.getElementById('supportThread');
+  if (!box || !supabaseReady || !supabaseClient) return;
+  try {
+    const session = await getCurrentAuthSession();
+    const {data,error} = await supabaseClient.from('messages').select('id,user_id,role,content,created_at').eq('user_id',session.user.id).in('role',['user','admin']).order('created_at',{ascending:true}).limit(200);
+    if (error) throw error;
+    renderSupportThreadRows(data||[],'supportThread');
+  } catch (error) {
+    box.innerHTML = '<div class="message">⚠️ '+escapeHtml(error.message||'Pa kapab chaje mesaj yo.')+'</div>';
+  }
+}
+
+async function sendSupportMessage() {
+  const input = document.getElementById('supportAdminInput');
+  const status = document.getElementById('supportMessageStatus');
+  const content = (input?.value||'').trim();
+  if (!content) return;
+  const button = document.querySelector('#adminChat button[onclick="sendSupportMessage()"]');
+  if (button) button.disabled = true;
+  try {
+    const session = await getCurrentAuthSession();
+    const {error} = await supabaseClient.from('messages').insert({user_id:session.user.id,role:'user',content});
+    if (error) throw error;
+    input.value = '';
+    if (status) status.textContent = 'Mesaj ou voye. Admin nan ap reponn ou isit la.';
+    await loadSupportThread();
+  } catch (error) {
+    showToast('Mesaj la pa voye: '+(error.message||'erè koneksyon'), 'error');
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function loadAdminSupportInbox() {
+  const list = document.getElementById('adminSupportInboxList');
+  const count = document.getElementById('supportInboxCount');
+  if (!list || !isAdminUser() || !supabaseReady || !supabaseClient) return;
+  try {
+    const session = await getCurrentAuthSession();
+    const {data,error} = await supabaseClient.from('messages').select('id,user_id,role,content,created_at').in('role',['user','admin']).order('created_at',{ascending:true}).limit(500);
+    if (error) throw error;
+    const rows = data||[];
+    const ids = [...new Set(rows.map(x=>x.user_id))];
+    if (count) count.textContent = ids.length+' conversations';
+    if (!rows.length) {
+      list.innerHTML = '<p class="notice">Pa gen mesaj kliyan ankò.</p>';
+      return;
+    }
+    list.innerHTML = ids.map(uid => {
+      const thread = rows.filter(x=>x.user_id===uid);
+      const last = thread[thread.length-1];
+      const threadHtml = thread.map(x=>'<div class="message '+(x.role==='admin'?'':'mine')+'"><b>'+(x.role==='admin'?'Admin':'Kliyan')+'</b><br>'+escapeHtml(x.content||'')+'<br><small class="muted">'+new Date(x.created_at).toLocaleString()+'</small></div>').join('');
+      return '<div class="card" style="margin:10px 0;border:1px solid rgba(255,255,255,.12)"><b class="gold">Kliyan: '+escapeHtml(uid)+'</b><div class="chatbox" style="max-height:260px;margin:8px 0">'+threadHtml+'</div><div class="row" style="gap:8px"><input id="adminReply-'+uid+'" placeholder="Ekri repons pou kliyan sa a..." style="margin:0"><button class="btn goldbtn" onclick="sendAdminSupportReply(\''+uid+'\')">Reply</button></div><small class="muted">Dènye mesaj: '+new Date(last.created_at).toLocaleString()+'</small></div>';
+    }).join('');
+  } catch (error) {
+    list.innerHTML = '<p class="notice">⚠️ '+escapeHtml(error.message||'Pa kapab chaje inbox la.')+'</p>';
+  }
+}
+
+async function sendAdminSupportReply(userId) {
+  if (!isAdminUser()) return showToast('Aksè sa a rezève pou administratè a.', 'error');
+  const input = document.getElementById('adminReply-'+userId);
+  const content = (input?.value||'').trim();
+  if (!content) return;
+  try {
+    const session = await getCurrentAuthSession();
+    const {error} = await supabaseClient.from('messages').insert({user_id:userId,role:'admin',content});
+    if (error) throw error;
+    input.value = '';
+    showToast('Repons ou an voye bay kliyan an.', 'success');
+    await loadAdminSupportInbox();
+  } catch (error) {
+    showToast('Repons lan pa voye: '+(error.message||'erè'), 'error');
+  }
 }
 
 function getOwnerLinks() {
