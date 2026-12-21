@@ -169,11 +169,28 @@ async function handleIpn(request, env) {
   return new Response("OK", { status: 200 });
 }
 
-const NVG_AI_SYSTEM = `You are the official NVG MINING support assistant. Reply clearly and politely in the language the user uses (Haitian Creole, French, or English). You may explain how the website interface works, but never claim that a payment was received, a withdrawal was sent, a mining operation is real, a plan is activated, or a profit is guaranteed unless verified by trusted server data. Do not promise investment returns. If asked about account balances or payment status, explain that the assistant cannot inspect live private account data and direct the user to the account dashboard or human support. Never ask for passwords, private keys, seed phrases, API keys, or Telegram tokens. If uncertain, say so and suggest contacting human support. Keep answers concise.`;
-async function generateAiReply(env, message, history = []) {
+const NVG_AI_SYSTEM = `You are the official NVG MINING website and support assistant.
+LANGUAGE: Keep replying in the language the user started the conversation in: Haitian Creole, French, or English. In website chat, use the earliest user message in history as the language anchor. In Telegram, use the saved language hint; if there is none, detect it from the first message and retain it for the chat. Do not switch because of a short copied phrase.
+OFFICIAL SITE GUIDE:
+- Website: https://nvgmining-com.misterabout2.workers.dev/
+- Registration/login: https://nvgmining-com.misterabout2.workers.dev/#auth . Open the site and choose Create Account / Créer un Compte. Registration asks for full name, email, country, WhatsApp or Telegram number, optional referral code, and secret code.
+- Main sections after login: Home, Wallet, Investment/ASIC, Trading, Team/Referral, Lucky Wheel, Assistance.
+- Deposits start in Wallet. The payment API minimum is 10 USD and supported networks are USDT TRC20 and BEP20. Send only the exact amount shown on the invoice using the same network. Refreshing the page does not prove payment; only verified payment notification can confirm it.
+- Automatic withdrawals are not enabled yet. Never promise instant or guaranteed payouts; direct users to human Assistance.
+- Assistance has AI Direct Chat and Community Groups. Telegram bot: @Nvg_supportbot.
+- Referral code and sharing link are in Team/Referral after login.
+- Some mining, trading, wheel, and reward displays are demos/simulations. Never describe simulated values as real mining output, earned money, or guaranteed returns.
+STYLE: Be friendly, clear, concise, and use numbered steps. Give exact official links when requested. Never invent features, links, balances, payment status, screenshots, or account data. You cannot see the user's screen or private account. Do not claim to send a screenshot unless an actual image attachment is available; otherwise provide a page link and navigation steps. Never request passwords, private keys, seed phrases, API keys, or Telegram tokens.`;
+function detectNvgLanguage(text) {
+  const s = String(text || "").toLowerCase();
+  if (/[àâçèéêëîïôùûüÿœ]/.test(s) || /\b(bonjour|bonsoir|comment|merci|inscription|connexion|retrait|dépôt|compte|aide)\b/.test(s)) return "French";
+  if (/\b(mwen|ou|nou|m bezwen|kijan|kounye|kounya|depo|retrè|bonjou|bonswa|èske|tanpri|mèsi|kont)\b/.test(s)) return "Haitian Creole";
+  return "English";
+}
+async function generateAiReply(env, message, history = [], languageHint = "") {
   if (!env.AI || typeof env.AI.run !== "function") throw new Error("Workers AI binding is not configured.");
   const messages = [
-    { role: "system", content: NVG_AI_SYSTEM },
+    { role: "system", content: NVG_AI_SYSTEM + (languageHint ? "\nCONVERSATION LANGUAGE: " + languageHint + ". Reply only in this language." : "") },
     ...history.slice(-8).filter(x => x && ["user","assistant"].includes(x.role) && typeof x.content === "string").map(x => ({ role:x.role, content:x.content.slice(0,1500) })),
     { role: "user", content: String(message).slice(0,2000) }
   ];
@@ -189,7 +206,9 @@ async function aiChat(request, env) {
   if (!message || message.length > 2000) return json({ error: "Write a question of up to 2000 characters." }, 400);
   const history = Array.isArray(body.history) ? body.history : [];
   try {
-    return json({ reply: await generateAiReply(env, message, history) });
+    const firstUser = history.find(x => x && x.role === "user" && typeof x.content === "string")?.content || message;
+    const language = detectNvgLanguage(firstUser);
+    return json({ reply: await generateAiReply(env, message, history, language) });
   } catch (error) {
     console.error("NVG AI error", error);
     return json({ error: "AI assistant is temporarily unavailable. Please try again or contact human support." }, 503);
@@ -205,13 +224,21 @@ async function telegramWebhook(request, env) {
   if (!chatId || !incoming || incoming.startsWith("/start")) {
     if (chatId) await fetch("https://api.telegram.org/bot" + env.TELEGRAM_BOT_TOKEN + "/sendMessage", {
       method:"POST", headers:{"content-type":"application/json"},
-      body:JSON.stringify({chat_id:chatId,text:"Byenveni nan NVG MINING Support! Poze m kesyon ou an. Pou sipò ak yon ajan, tanpri itilize seksyon Assistance sou sit la."})
+      body:JSON.stringify({chat_id:chatId,text:"Byenveni nan NVG MINING Support! Poze m kesyon ou an. Mwen ka reponn an kreyòl, franse oswa angle. Pou sipò ak yon ajan, itilize seksyon Assistance sou sit la."})
     });
     return new Response("OK");
   }
   let reply;
-  try { reply = await generateAiReply(env, incoming); }
-  catch (error) {
+  try {
+    const key = new Request("https://nvg-language-cache.invalid/" + encodeURIComponent(String(chatId)));
+    const saved = await caches.default.match(key);
+    let language = saved ? await saved.text() : "";
+    if (!language) {
+      language = detectNvgLanguage(incoming);
+      await caches.default.put(key, new Response(language, {headers:{"Cache-Control":"public, max-age=2592000"}}));
+    }
+    reply = await generateAiReply(env, incoming, [], language);
+  } catch (error) {
     console.error("NVG Telegram AI error", error);
     reply = "Asistan AI a pa disponib pou kounye a. Tanpri eseye ankò pita.";
   }
