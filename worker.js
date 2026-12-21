@@ -378,6 +378,36 @@ async function accountSummary(request, env) {
   ]);
   return json({ ledger: ledger.data || [], contracts: contracts.data || [] });
 }
+async function adminUsers(request, env) {
+  const user = await getUser(request, env);
+  if (!user?.id) return json({ error: "Please sign in first." }, 401);
+  const profileResult = await supabaseRequest(env,
+    "/rest/v1/profiles?id=eq." + encodeURIComponent(user.id) + "&select=is_admin&limit=1");
+  const isAdmin = String(user.email || "").toLowerCase() === "misterabout2@gmail.com" ||
+    profileResult.data?.[0]?.is_admin === true;
+  if (!isAdmin) return json({ error: "Administrator access required." }, 403);
+
+  const search = (new URL(request.url).searchParams.get("search") || "").trim().toLowerCase();
+  const [authResult, profilesResult] = await Promise.all([
+    supabaseRequest(env, "/auth/v1/admin/users?page=1&per_page=1000"),
+    supabaseRequest(env, "/rest/v1/profiles?select=id,is_admin,banned,phone")
+  ]);
+  const authUsers = authResult.data?.users || [];
+  const profiles = new Map((profilesResult.data || []).map(p => [p.id, p]));
+  const users = authUsers.map(u => {
+    const p = profiles.get(u.id) || {};
+    const name = u.user_metadata?.full_name || u.user_metadata?.name ||
+      u.user_metadata?.username || (u.email ? u.email.split("@")[0] : "San non");
+    return {
+      user_id: u.id, full_name: name, email: u.email || "",
+      phone: p.phone || u.user_metadata?.phone || "",
+      is_admin: p.is_admin === true, banned: p.banned === true,
+      created_at: u.created_at
+    };
+  }).filter(u => !search || [u.full_name,u.email,u.phone].some(v => String(v || "").toLowerCase().includes(search)))
+    .sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)));
+  return json({ users, total: users.length });
+}
 async function adminStats(request, env) {
   const user = await getUser(request, env);
   if (!user?.id || String(user.email || "").toLowerCase() !== "misterabout2@gmail.com") {
@@ -418,6 +448,7 @@ export default {
       else if (url.pathname === "/api/telegram/setup" && request.method === "POST") response = await setupTelegramWebhook(request, env);
       else if (url.pathname === "/api/telegram/activate" && request.method === "GET") response = telegramSetupPage();
       else if (url.pathname === "/api/account/summary" && request.method === "GET") response = await accountSummary(request, env);
+      else if (url.pathname === "/api/admin/users" && request.method === "GET") response = await adminUsers(request, env);
       else if (url.pathname === "/api/admin/stats" && request.method === "GET") response = await adminStats(request, env);
       else if (url.pathname === "/api/withdrawals" && request.method === "POST") response = json({ error: "Automatic withdrawals are disabled until NOWPayments Mass Payouts and 2FA are configured." }, 501);
       else response = json({ error: "Not found" }, 404);
