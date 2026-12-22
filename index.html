@@ -1493,9 +1493,9 @@ input:checked + .slider:before {
 
     <div class="card">
       <h3 class="gold">Compound Interest Calculator</h3>
-      <label>Starting amount (USDT)</label>
+      <label>Simulation type</label><select id="compoundPlanType"><option value="Mining">Mining</option><option value="Trading">Trading</option></select><label>Starting amount (USDT)</label>
       <input type="number" id="compoundPrincipal" min="5" value="100">
-      <label>Number of eligible 24-hour cycles</label>
+      <label>Number of days (daily compounding)</label>
       <input type="number" id="compoundCycles" min="1" max="365" value="7">
       <button class="btn goldbtn" onclick="calculateCompound()">CALCULATE COMPOUND RETURN</button>
       <h3 id="compoundResult" class="gold" style="margin-top:10px"></h3>
@@ -2358,13 +2358,14 @@ function addHistory(type, amount, note) {
    7. REALISTIC ASIC MINING MACHINE & INVESTMENT PLANS
    ========================================================= */
 const miningTiers = [
-  { min: 10, max: 999, rate: 5, days: 12, total: 50, hashrate: '195 TH/s' },
-  { min: 1000, max: 1999, rate: 6, days: 24, total: 60, hashrate: '390 TH/s' },
-  { min: 2000, max: 5000, rate: 7, days: 48, total: 70, hashrate: '780 TH/s' },
-  { min: 10000, max: 20000, rate: 10, days: 96, total: 96, hashrate: '1.56 PH/s' }
+  { min: 10, max: 1000, rate: 3, days: null, hashrate: 'Simulation tier 1' },
+  { min: 1001, max: 5000, rate: 4, days: null, hashrate: 'Simulation tier 2' },
+  { min: 5001, max: 10000, rate: 5, days: null, hashrate: 'Simulation tier 3' }
 ];
 const tradingTiers = [
-  { min: 100, max: 9999, rate: 5, days: 12, total: 60 }
+  { min: 100, max: 999, rate: 7, days: 30 },
+  { min: 1000, max: 4999, rate: 8, days: 60 },
+  { min: 5000, max: 10000, rate: 9, days: 90 }
 ];
 // Existing projection calculator uses the mining tier schedule.
 const tiers = miningTiers;
@@ -2613,22 +2614,14 @@ function marketExchange(exchange, button) {
 
 function calculateCompound() {
   const principal = Number(document.getElementById('compoundPrincipal').value);
-  const cycles = Number(document.getElementById('compoundCycles').value);
-  if (principal < 10 || cycles < 1 || cycles > 365) {
-    return showToast('Please enter a minimum amount of $10 and 1–365 cycles.', 'error');
-  }
-  const t = miningTiers.find(x => principal >= x.min && principal <= x.max) || miningTiers[0];
-  let eligible = 0, amount = principal;
-  const now = new Date();
-  for (let i = 0; i < cycles; i++) {
-    const d = new Date(now);
-    d.setDate(now.getDate() + i);
-    if (d.getDay() !== 0 && d.getDay() !== 6) {
-      amount *= 1 + t.rate / 100;
-      eligible++;
-    }
-  }
-  document.getElementById('compoundResult').textContent = `Projected total after ${eligible} weekday cycles: $${amount.toFixed(2)} USDT (${t.rate}%/day)`;
+  const days = Number(document.getElementById('compoundCycles').value);
+  const kind = document.getElementById('compoundPlanType')?.value || 'Mining';
+  const schedule = kind === 'Trading' ? tradingTiers : miningTiers;
+  const tier = schedule.find(x => principal >= x.min && principal <= x.max);
+  if (!Number.isFinite(principal) || !tier || !Number.isInteger(days) || days < 1 || days > 365) return showToast('Verify the amount and enter 1–365 days.', 'error');
+  if (kind === 'Trading' && days > tier.days) return showToast('Trading projection cannot exceed ' + tier.days + ' days.', 'error');
+  const projected = principal * Math.pow(1 + tier.rate / 100, days);
+  document.getElementById('compoundResult').textContent = 'SIMULATION ONLY: ' + kind + ', ' + tier.rate + '% daily for ' + days + ' days. Projected total $' + projected.toFixed(2) + ' USDT. Not a payable balance.';
 }
 
 function simpleHash(value) {
