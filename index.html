@@ -2372,43 +2372,33 @@ const tiers = miningTiers;
 
 function renderPlans() {
   document.getElementById('plans').innerHTML = tradingTiers.map((t, i) => `
-    <div class="plan">
-      <div class="row">
-        <span class="tag">TRADING CONTRACT ${i + 1}</span>
-        <span class="gold">${t.rate}% / day</span>
-      </div>
-      <div class="price">$${t.min.toLocaleString()} – $${t.max.toLocaleString()} USDT</div>
-      <div class="row"><span>Duration</span><strong>${t.days} days</strong></div>
-      <div class="row"><span>Indicative rate</span><strong class="gold">${t.rate}% / day</strong></div>
-      <label>Investment amount (USDT)</label>
-      <input type="number" id="tradeAmount${i}" min="${t.min}" max="${t.max}" placeholder="${t.min} to ${t.max}">
-      <button class="btn" onclick="selectPlan('Trading', ${i})">ACTIVATE TRADING PLAN</button>
-    </div>
-  `).join('');
-
+    <div class="plan"><div class="row"><span class="tag">TRADING SIMULATION ${i + 1}</span><span class="gold">${t.rate}% / day</span></div>
+    <div class="price">$${t.min.toLocaleString()} – $${t.max.toLocaleString()} USDT</div><div class="row"><span>Duration</span><strong>${t.days} days</strong></div>
+    <p class="notice">Illustrative compound-interest projection only. Not an investment offer or guaranteed return.</p>
+    <label>Amount to simulate (USDT)</label><input type="number" id="tradeAmount${i}" min="${t.min}" max="${t.max}" placeholder="${t.min} to ${t.max}">
+    <button class="btn" onclick="selectPlan('Trading', ${i})">CALCULATE PROJECTION</button></div>`).join('');
   document.getElementById('miningPlans').innerHTML = miningTiers.map((t, i) => `
-    <div class="plan">
-      <div class="row">
-        <span class="tag">ASIC RIG TIER ${i + 1} • ${t.hashrate}</span>
-        <span class="gold">${t.rate}% / day</span>
-      </div>
-      <div class="price">$${t.min.toLocaleString()} – $${t.max.toLocaleString()} USDT</div>
-      <div class="row"><span>Cycle Duration</span><strong>${t.days} days (Mon–Fri)</strong></div>
-      <label>Mining Allocation (USDT)</label>
-      <input type="number" id="mineAmount${i}" min="${t.min}" max="${t.max}" placeholder="${t.min} to ${t.max}">
-      <button class="btn goldbtn" onclick="selectPlan('Mining', ${i})">RENT ASIC HASHRATE</button>
-    </div>
-  `).join('');
+    <div class="plan"><div class="row"><span class="tag">MINING SIMULATION TIER ${i + 1}</span><span class="gold">${t.rate}% / day</span></div>
+    <div class="price">$${t.min.toLocaleString()} – $${t.max.toLocaleString()} USDT</div><div class="row"><span>Duration</span><strong>Choose in calculator</strong></div>
+    <p class="notice">Illustrative compound-interest projection only. No mining contract is activated and no balance is credited.</p>
+    <label>Amount to simulate (USDT)</label><input type="number" id="mineAmount${i}" min="${t.min}" max="${t.max}" placeholder="${t.min} to ${t.max}">
+    <button class="btn goldbtn" onclick="selectPlan('Mining', ${i})">CALCULATE PROJECTION</button></div>`).join('');
 }
 renderPlans();
 
 function selectPlan(kind, index) {
-  // Plan activation is paused until server-side balance accounting and
-  // verified funding are connected. Never deduct funds in browser-only state.
-  showToast('Plan activation is temporarily unavailable while secure account balance and contract processing are being connected. No funds were deducted.', 'info');
-  return;
+  const schedule = kind === 'Trading' ? tradingTiers : miningTiers;
+  const tier = schedule[index];
+  const field = (kind === 'Trading' ? 'tradeAmount' : 'mineAmount') + index;
+  const amount = Number(document.getElementById(field).value);
+  if (!Number.isFinite(amount) || amount < tier.min || amount > tier.max) return showToast('Enter an amount between $' + tier.min + ' and $' + tier.max + '.', 'error');
+  const planType = document.getElementById('compoundPlanType');
+  if (planType) planType.value = kind;
+  document.getElementById('compoundPrincipal').value = amount;
+  document.getElementById('compoundCycles').value = kind === 'Trading' ? tier.days : 30;
+  calculateCompound();
+  document.getElementById('compoundResult').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
-
 function startMining(customHashrate = '335.00 TH/s') {
   if (miningInterval) {
     return showToast('The ASIC mining rig is already running!', 'info');
