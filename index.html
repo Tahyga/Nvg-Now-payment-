@@ -2518,7 +2518,7 @@ function spinWheel(source) {
   }
   spinDone = true;
 
-  const prizeIndex = Math.floor(Math.random() * wheelPrizes.length);
+  // First-spin preview is fixed at $0.10; this browser demo never credits a wallet.\n  const prizeIndex = 0;
   currentSpinReward = wheelPrizes[prizeIndex];
   const segmentAngle = 360 / wheelPrizes.length;
   const targetDeg = 1800 + (360 - (prizeIndex * segmentAngle + segmentAngle / 2));
@@ -2758,17 +2758,17 @@ function generateSmartAiResponse(query) {
   // 3. Withdrawals & Profit-Only Rule
   if (/withdraw|retr|retire|payout|cashout|cash out|minimum withdraw/.test(q)) {
     if (isCreole) {
-      return `💸 Règ Retrè NVG MINING:\n• Minimòm retrè a se $1.00 USDT.\n• Règ Enpòtan: Kapital ou envesti nan plan yo rete bloke jiskaske kontra a fini. Sèlman pwofi akimile yo ak bonis Lucky Spin yo ki ka retire.\n• Ale nan Wallet → Withdraw, mete adrès TRC20 oswa BEP20 ou a, epi API ${apiCfg.provider} a ap trete peman an otomatikman.`;
+• Ou ka wè fòm retrè a nan Wallet, men API retrè otomatik la poko aktive. Pa gen peman ki fèt jiskaske ekip la konfime li manyèlman.
   return `🤖 NVG MINING information for "${query}":
 • Minimum deposit: $10 USDT (TRC20/BEP20).
-• Mining plan range: $10–$999. Trading plan range: $100–$9,999.
+• Proposed mining tiers: $10–$1,000 (3%), $1,001–$5,000 (4%), $5,001–$10,000 (5%) daily.\n• Proposed trading tiers: $100–$999 (7%/30 days), $1,000–$4,999 (8%/60 days), $5,000–$10,000 (9%/90 days).
 • Plan activation, real mining, and real plan payouts are not enabled yet.
-• Lucky Wheel first-spin $0.10 is demo-only. Later rewards must come from earned referral bonuses and need server-side claim processing.
+• Lucky Wheel first-spin preview is $0.10 demo-only; it is not credited. Referral-funded claims are not enabled.
 • Indicative rates are not guaranteed returns.
 
 Ask about deposits, account records, plans, Lucky Wheel, referrals, or assistance!`;
 }
-    return `💸 NVG MINING Withdrawal Rules:\n• Minimum withdrawal: $1.00 USDT.\n• Profit-Only Policy: Principal invested in active contracts remains locked during the contract term. Only accumulated profits and Lucky Spin bonuses can be withdrawn.\n• Go to Wallet → Withdraw, select TRC20 or BEP20, enter your wallet address, and submit for ${apiCfg.autoWithdraw ? 'instant automatic API payout' : 'review'}.`;
+• The Wallet withdrawal form may be visible, but automatic payouts are not enabled. No payment is made until the team confirms it manually.
   }
 
   // 4. Investment & Mining Plans + Compounding
