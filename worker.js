@@ -408,6 +408,46 @@ async function adminUsers(request, env) {
     .sort((a,b) => String(b.created_at).localeCompare(String(a.created_at)));
   return json({ users, total: users.length });
 }
+async function adminGrandWallet(request, env) {
+  const admin = await requireAdmin(request, env);
+  if (!admin) return json({ error: "Administrator access required." }, 403);
+  const [treasury, batches, contracts, allocations] = await Promise.all([
+    supabaseRequest(env, "/rest/v1/nvg_treasury_entries?select=id,entry_kind,amount_usd,reference,proof_url,notes,verified_at,created_at&order=created_at.desc&limit=100"),
+    supabaseRequest(env, "/rest/v1/nvg_profit_batches?select=id,title,funded_amount_usd,status,source_entry_id,created_at,approved_at,distributed_at&order=created_at.desc&limit=100"),
+    supabaseRequest(env, "/rest/v1/nvg_plan_contracts?select=id,status,is_simulation,principal_usd,indicative_daily_rate,duration_days"),
+    supabaseRequest(env, "/rest/v1/nvg_profit_allocations?select=id,amount_usd,status,batch_id")
+  ]);
+  const entries = treasury.data || [], batchRows = batches.data || [];
+  return json({
+    treasury: entries, batches: batchRows,
+    activeSimulationContracts: (contracts.data || []).filter(x => x.status === "active" && x.is_simulation).length,
+    activeRealContracts: (contracts.data || []).filter(x => x.status === "active" && !x.is_simulation).length,
+    pendingAllocations: (allocations.data || []).filter(x => x.status === "pending").length,
+    totals: {
+      recordedUsd: entries.filter(x => x.entry_kind !== "reversal").reduce((n,x) => n + Number(x.amount_usd || 0),0),
+      verifiedUsd: entries.filter(x => x.verified_at && x.entry_kind !== "reversal").reduce((n,x) => n + Number(x.amount_usd || 0),0),
+      batchUsd: batchRows.filter(x => x.status !== "cancelled").reduce((n,x) => n + Number(x.funded_amount_usd || 0),0)
+    }
+  });
+}
+async function createTreasuryEntry(request, env) {
+  const admin = await requireAdmin(request, env);
+  if (!admin) return json({ error: "Administrator access required." }, 403);
+  const body = await readJson(request);
+  const amount = Number(body.amount_usd);
+  const reference = String(body.reference || "").trim().slice(0,160);
+  const notes = String(body.notes || "").trim().slice(0,1000);
+  const proofUrl = String(body.proof_url || "").trim();
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 100000000 || !reference) {
+    return json({ error: "Antre yon montan pozitif ak yon referans tranzaksyon." }, 400);
+  }
+  if (proofUrl) { try { const u = new URL(proofUrl); if (u.protocol !== "https:") throw new Error(); } catch { return json({ error: "Prèv la dwe yon lyen HTTPS valab." }, 400); } }
+  const saved = await supabaseRequest(env, "/rest/v1/nvg_treasury_entries", {
+    method:"POST", headers:{Prefer:"return=representation"},
+    body:JSON.stringify({entry_kind:"realized_profit",amount_usd:Number(amount.toFixed(2)),reference,proof_url:proofUrl || null,notes:notes || null,recorded_by:admin.id})
+  });
+  return json({entry:Array.isArray(saved.data)?saved.data[0]:null, message:"Anrejistre kòm pwofi ki poko verifye; li pa antre nan balans itilizatè."},201);
+}
 async function adminStats(request, env) {
   const user = await getUser(request, env);
   if (!user?.id || String(user.email || "").toLowerCase() !== "misterabout2@gmail.com") {
@@ -450,6 +490,8 @@ export default {
       else if (url.pathname === "/api/account/summary" && request.method === "GET") response = await accountSummary(request, env);
       else if (url.pathname === "/api/admin/users" && request.method === "GET") response = await adminUsers(request, env);
       else if (url.pathname === "/api/admin/stats" && request.method === "GET") response = await adminStats(request, env);
+      else if (url.pathname === "/api/admin/grand-wallet" && request.method === "GET") response = await adminGrandWallet(request, env);
+      else if (url.pathname === "/api/admin/grand-wallet/entries" && request.method === "POST") response = await createTreasuryEntry(request, env);
       else if (url.pathname === "/api/withdrawals" && request.method === "POST") response = json({ error: "Automatic withdrawals are disabled until NOWPayments Mass Payouts and 2FA are configured." }, 501);
       else response = json({ error: "Not found" }, 404);
       return withCors(response, request, env);
