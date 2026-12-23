@@ -1099,7 +1099,6 @@ input:checked + .slider:before {
     <select id="language" onchange="applyLanguage()" style="width:102px;margin:0;padding:8px 6px;font-size:12px">
       <option value="en" selected>English</option>
       <option value="fr">Français</option>
-      <option value="ht">Kreyòl Ayisyen</option>
       <option value="es">Español</option>
       <option value="pt">Português</option>
       <option value="de">Deutsch</option>
@@ -1568,7 +1567,7 @@ input:checked + .slider:before {
     <div class="ai-chips">
       <button type="button" class="ai-chip" onclick="askAiChip('How do deposits & withdrawals work?')">💳 Deposit & Withdraw</button>
       <button type="button" class="ai-chip" onclick="askAiChip('Show all investment & mining plans')">📈 Plans & Rates</button>
-      <button type="button" class="ai-chip" onclick="askAiChip('Explain the ASIC mining machine & weekend rule')">⛏️ ASIC Mining</button>
+      <button type="button" class="ai-chip" onclick="askAiChip('Explain the ASIC mining machine & weekend rule')">⛏️ NVG Mining</button>
       <button type="button" class="ai-chip" onclick="askAiChip('Check my current account balance & stats')">💼 My Balance</button>
       <button type="button" class="ai-chip" onclick="askAiChip('How does the referral team bonus work?')">👥 Team Bonus</button>
       <button type="button" class="ai-chip" onclick="askAiChip('How do I use the Lucky Spin wheel?')">🎡 Lucky Spin</button>
@@ -1632,7 +1631,7 @@ input:checked + .slider:before {
     <select id="profileLangSelect" onchange="syncProfileLanguage(this.value)">
       <option value="en">English</option>
       <option value="fr">Français</option>
-      <option value="ht">Kreyòl Ayisyen</option><option value="es">Español</option><option value="pt">Português</option><option value="de">Deutsch</option><option value="ar">العربية</option><option value="zh">中文</option><option value="hi">हिन्दी</option><option value="sw">Kiswahili</option>
+      <option value="es">Español</option><option value="pt">Português</option><option value="de">Deutsch</option><option value="ar">العربية</option><option value="zh">中文</option><option value="hi">हिन्दी</option><option value="sw">Kiswahili</option>
     </select>
   </div>
 
@@ -1960,7 +1959,7 @@ function syncProfileLanguage(val) {
     localStorage.setItem('nvg_language', val);
     applyLanguage();
   }
-  const names = {en:'English',fr:'Français',ht:'Kreyòl Ayisyen',es:'Español',pt:'Português',de:'Deutsch',ar:'العربية',zh:'中文',hi:'हिन्दी',sw:'Kiswahili'};
+  const names = {en:'English',fr:'Français',es:'Español',pt:'Português',de:'Deutsch',ar:'العربية',zh:'中文',hi:'हिन्दी',sw:'Kiswahili'};
   const profile = document.getElementById('profileLangSelect'); if (profile) profile.value = val;
   showToast('Language updated to ' + (names[val] || 'English'), 'success');
 }
