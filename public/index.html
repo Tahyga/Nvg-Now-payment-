@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="theme-color" content="#10080a">
-<title>NVG MINING V7 — Pro Trading & ASIC Mining</title>
+<title>NVG MINING V7 — Pro Trading & NVG Mining</title>
 <!-- Official Supabase JS SDK v2 -->
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1128,7 +1128,7 @@ input:checked + .slider:before {
       </svg>
     </div>
     <h1 style="margin:0;font-size:26px">NVG <span class="gold">MINING</span></h1>
-    <p class="muted" style="margin:6px 0">Trading • ASIC Mining • Auto Wallet</p>
+    <p class="muted" style="margin:6px 0">Trading • NVG Mining • Auto Wallet</p>
   </div>
 
   <div class="card">
@@ -1210,9 +1210,9 @@ input:checked + .slider:before {
   <div class="home-hero">
     <span class="tag">NVG ECOSYSTEM V7</span>
     <h2>TRADE SMARTER.<br>MINE AUTOMATICALLY.</h2>
-    <p class="muted" style="margin:0;font-size:13.5px">Industrial ASIC Mining • Automated API Wallet • Live Markets</p>
+    <p class="muted" style="margin:0;font-size:13.5px">NVG Mining • Automated API Wallet • Live Markets</p>
     <div class="hero-pills">
-      <span>⚡ ASIC S21 Hydro</span>
+      <span>⚡ NVG Mining</span>
       <span>🎡 Daily Lucky Spin</span>
       <span>🔒 Auto API Gateway</span>
     </div>
@@ -1639,7 +1639,7 @@ input:checked + .slider:before {
   <div class="card">
     <h3 class="gold">ℹ️ À-propos de nous</h3>
     <p style="margin:0 0 8px;font-size:13.5px;line-height:1.55">
-      <b>NVG MINING V7</b> is an integrated crypto & commodity platform combining industrial <b>ASIC S21 Hydro</b> mining cycles, live market tracking, automated payment gateway validation, and referral rewards.
+      <b>NVG MINING V7</b> is an integrated platform with NVG Mining and trading information, payment-status tracking, and referral tools. Mining telemetry and profit displays are simulations unless explicitly marked as verified account activity.
     </p>
     <div class="stats" style="margin-top:10px">
       <div class="stat">Minimum Deposit<b id="aboutMinDeposit">$10.00</b></div>
@@ -2774,17 +2774,17 @@ Ask about deposits, account records, plans, Lucky Wheel, referrals, or assistanc
   // 4. Investment & Mining Plans + Compounding
   if (/plan|tier|invest|rate|profit|return|percent|compound|konpoze|rendement/.test(q)) {
     if (isCreole) {
-      return `📈 Plan Envestisman & Minage NVG MINING:\n• Tier 1: $100 – $999 USDT → 5% pa jou (12 jou = 50% total)\n• Tier 2: $1,000 – $1,999 USDT → 6% pa jou (24 jou = 60% total)\n• Tier 3: $2,000 – $5,000 USDT → 7% pa jou (48 jou = 70% total)\n• Tier 4: $10,000 – $20,000 USDT → 10% pa jou (96 jou = 96% total)\n• Note: Pwofi yo kalkile lendi rive vandredi (poz nan wikenn). Ou ka itilize Kalkilatris Enterè Konpoze a nan onglet Trading lan.`;
+      return `📈 Plan NVG MINING (tablo ki pwopoze):\nMINAGE: $10–$1,000 = 3% pa jou; $1,001–$5,000 = 4%; $5,001–$10,000 = 5%.\nTRADING: $100–$999 = 7% pa jou pandan 30 jou; $1,000–$4,999 = 8% pandan 60 jou; $5,000–$10,000 = 9% pandan 90 jou.\nEnterè konpoze dwe kalkile sèlman selon règ kontra ki apwouve yo. Enpòtan: aktivasyon plan ak kredi pwofi reyèl poko disponib; pousantaj sa yo pa garanti epi yo pa reprezante lajan ki deja touche.`;
     }
-    return `📈 NVG MINING Investment & Hashrate Plans:\n• Tier 1: $100 – $999 USDT → 5% daily for 12 days (50% total)\n• Tier 2: $1,000 – $1,999 USDT → 6% daily for 24 days (60% total)\n• Tier 3: $2,000 – $5,000 USDT → 7% daily for 48 days (70% total)\n• Tier 4: $10,000 – $20,000 USDT → 10% daily for 96 days (96% total)\n• Schedule: Accrual runs Monday–Friday and pauses on weekends. Use the Compound Interest Calculator under Trading to project multi-cycle growth.`;
+      return `📈 NVG MINING plan table (proposed):\nMINING: $10–$1,000 = 3% daily; $1,001–$5,000 = 4%; $5,001–$10,000 = 5%.\nTRADING: $100–$999 = 7% daily for 30 days; $1,000–$4,999 = 8% for 60 days; $5,000–$10,000 = 9% for 90 days.\nCompounding must follow approved contract rules. Important: real plan activation and profit credits are not enabled yet; these rates are not guaranteed and are not money already earned.`;
   }
 
   // 5. ASIC Mining Machine & Weekend Pause
   if (/mining|minage|machine|asic|s21|hashrate|weekend|saturday|sunday|samdi|dimanch/.test(q)) {
     if (isCreole) {
-      return `⛏️ Machin NVG Antminer S21 Hydro:\n• Machin nan fonksyone sou yon sik 24 èdtan ak refwadisman likid ak doub fanatik.\n• Règ Wikenn: Pwofi minage yo fè poz otomatikman samdi ak dimanch epi yo rekòmanse lendi maten.\n• Ale nan onglet Mining lan epi klike sou "POWER ON MINING RIG" pou demarre sik ou a.`;
+      return `⛏️ NVG Mining: ekran machin nan se yon demonstrasyon vizyèl. Li pa konekte ak yon Antminer fizik epi li pa pwodui pwofi reyèl. Pa konsidere tan, tanperati oswa hashrate ki parèt yo kòm done ekipman reyèl.`;
     }
-    return `⛏️ NVG Antminer S21 Hydro Rig:\n• Operates on a 24-hour hashing cycle with live Hashrate (TH/s), Core Temperature (°C), and Fan RPM telemetry.\n• Weekend Schedule: Profit accrual automatically pauses on Saturday and Sunday and resumes on Monday.\n• Open the Mining tab and tap "POWER ON MINING RIG" to start your 24-hour cycle.`;
+      return `⛏️ NVG Mining: the machine display is a visual demo. It is not connected to a physical Antminer and does not generate real mining profits. Displayed time, temperature, and hashrate are not real equipment telemetry.`;
   }
 
   // 6. Trading Terminal & Live Crypto Market
@@ -2815,7 +2815,7 @@ Ask about deposits, account records, plans, Lucky Wheel, referrals, or assistanc
 
   // 10. Greeting / General Fallback with Complete App Guide
   if (/hello|hi|hey|bonjou|bonswa|bonjour|salut|who are you|help/.test(q)) {
-    return `👋 Hello ${userName}! I am the NVG MINING AI Assistant. Here is what I can help you with:\n1. 💳 Deposits ($${MIN_DEPOSIT_USDT} min, TRC20/BEP20) & Profit-Only Withdrawals ($1 min)\n2. ⛏️ ASIC S21 Hydro Mining (24h cycle, Mon–Fri schedule)\n3. 📈 Investment Plans (5%–10% daily) & Compound Calculator\n4. 🎡 Lucky Spin Wheel rewards\n5. 👥 Referral Program (10% Level 1 / 2% Level 2)\n6. 📊 Your live wallet balance ($${walletState.available.toFixed(2)} USDT)\n\nType any question below!`;
+3. 📈 Proposed Mining and Trading plan table (not guaranteed returns)
   }
 
   return `🤖 Here is how NVG MINING works regarding "${query}":\n• Wallet: Deposit from $5 USDT (TRC20/BEP20). Principal stays locked in active plans; withdraw accumulated profits starting at $1 USDT.\n• Plans & Mining: Earn 5% to 10% daily on eligible weekdays (Monday–Friday; paused Saturday & Sunday).\n• Lucky Spin & Team: Win daily USDT rewards on the Wheel and earn 10% (Level 1) + 2% (Level 2) referral bonuses.\n\nAsk me specifically about Deposit, Withdraw, Mining, Plans, Wheel, Team, or My Balance for exact details!`;
