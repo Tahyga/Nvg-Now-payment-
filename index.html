@@ -1697,6 +1697,28 @@ input:checked + .slider:before {
     <div id="adminUsersList" style="margin-top:14px"><p class="notice">Peze Refresh users pou chaje lis la.</p></div>
   </div>
 
+  <div class="card" id="adminGrandWallet" style="border-color:var(--gold)">
+    <h3 class="gold">💰 Grand Wallet — Treasury & Profit Records</h3>
+    <p class="notice">Anrejistre sèlman lajan/pwofi ki deja antre vre. Tout nouvo antre rete <b>poko verifye</b>; yo pa kredite okenn itilizatè otomatikman.</p>
+    <div class="stats">
+      <div class="stat">Anrejistre<b id="gwRecorded">$0.00</b></div>
+      <div class="stat">Verifye<b id="gwVerified">$0.00</b></div>
+      <div class="stat">Batch anrejistre<b id="gwBatchTotal">$0.00</b></div>
+    </div>
+    <label>Montan pwofi reyèl (USD)</label>
+    <input id="gwAmount" type="number" min="0.01" step="0.01" placeholder="Egzanp: 250.00">
+    <label>Referans tranzaksyon (obligatwa)</label>
+    <input id="gwReference" placeholder="TX hash / referans depo / ID">
+    <label>Lyen prèv HTTPS (opsyonèl)</label>
+    <input id="gwProof" type="url" placeholder="https://...">
+    <label>Nòt (opsyonèl)</label>
+    <input id="gwNotes" placeholder="Sous pwofi a / detay">
+    <button class="btn goldbtn" id="gwSaveBtn" onclick="saveGrandWalletEntry()">ANREJISTRE ANTRE</button>
+    <button class="btn dark" onclick="loadGrandWallet()">↻ REFRESH GRAND WALLET</button>
+    <p id="gwStatus" class="notice" aria-live="polite"></p>
+    <div id="gwEntries"></div>
+  </div>
+
   <div class="card" id="adminSupportInbox" style="border-color:var(--gold)">
     <div class="row">
       <h3 class="gold" style="margin:0">💬 Customer Support Inbox</h3>
@@ -2824,6 +2846,483 @@ async function sendChat() {
     typingBubble.textContent = '⚠️ ' + (error.message || 'AI a pa disponib.');
   }
   box.scrollTop = box.scrollHeight;
+}
+
+async function loadGrandWallet() {
+  const box = document.getElementById('gwEntries');
+  if (!box || !isAdminUser()) return;
+  try {
+    const session = await getCurrentAuthSession();
+    const response = await fetch(PAYMENT_API_BASE + '/api/admin/grand-wallet', {
+      headers: { Authorization: 'Bearer ' + session.access_token }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Pa kapab chaje Grand Wallet.');
+    const money = n => '
+  const list = document.getElementById('adminUsersList');
+  const count = document.getElementById('adminUserCount');
+  if (!list || !isAdminUser() || !supabaseReady || !supabaseClient) return;
+  list.innerHTML = '<p class="notice">Ap chaje itilizatè yo...</p>';
+  try {
+    const search = (document.getElementById('adminUserSearch')?.value || '').trim();
+    const session = await getCurrentAuthSession();
+    const response = await fetch(PAYMENT_API_BASE + '/api/admin/users' + (search ? '?search=' + encodeURIComponent(search) : ''), {
+      method: 'GET',
+      headers: { 'Authorization': 'Bearer ' + session.access_token, 'Accept': 'application/json' }
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || 'Sèvè a pa kapab chaje lis itilizatè yo.');
+    const users = payload.users || [];
+    if (count) count.textContent = users.length + (users.length === 1 ? ' user' : ' users');
+    if (!users.length) {
+      list.innerHTML = '<p class="notice">Pa jwenn okenn itilizatè.</p>';
+      return;
+    }
+    list.innerHTML = users.map(user => {
+      const isSelf = user.user_id === account.id;
+      const role = user.is_admin
+        ? '<span class="badge-status badge-ok">👑 ADMIN</span>'
+        : '<span class="tag">MEMBER</span>';
+      const action = isSelf
+        ? '<span class="notice">Kont ou</span>'
+        : '<button class="btn '+(user.is_admin?'dark':'goldbtn')+'" style="width:auto;padding:9px 12px" onclick="setUserAdminRole(\''+user.user_id+'\','+(!user.is_admin)+')">'+(user.is_admin?'Retire Admin':'Mete Admin')+'</button>';
+      const joined = user.created_at ? new Date(user.created_at).toLocaleDateString() : '—';
+      return '<div class="card" style="margin:10px 0;padding:14px;border:1px solid rgba(255,255,255,.12)">'+
+        '<div class="row" style="justify-content:space-between;align-items:center"><b>'+escapeHtml(user.full_name || 'San non')+'</b>'+role+'</div>'+
+        '<div style="margin-top:8px;overflow-wrap:anywhere"><small class="muted">Email:</small> '+escapeHtml(user.email || '—')+'</div>'+
+        '<div><small class="muted">Telefòn:</small> '+escapeHtml(user.phone || '—')+'</div>'+
+        '<div><small class="muted">Enskri:</small> '+escapeHtml(joined)+'</div>'+
+        '<div style="margin-top:10px">'+action+'</div></div>';
+    }).join('');
+  } catch (error) {
+    list.innerHTML = '<p class="notice">⚠️ Pa kapab chaje itilizatè yo: '+escapeHtml(error.message || 'Erè')+'</p>';
+  }
+}
+
+async function setUserAdminRole(userId, makeAdmin) {
+  if (!isAdminUser()) return showToast('Aksè sa a rezève pou administratè.', 'error');
+  const promptText = makeAdmin
+    ? 'Èske ou vle bay itilizatè sa a dwa Admin? Li pral kapab antre nan Admin Panel.'
+    : 'Èske ou vle retire dwa Admin itilizatè sa a?';
+  if (!window.confirm(promptText)) return;
+  try {
+    const {error} = await supabaseClient.rpc('nvg_admin_set_user_admin',{
+      p_user_id:userId,
+      p_make_admin:makeAdmin
+    });
+    if (error) throw error;
+    showToast(makeAdmin ? 'Dwa Admin aktive.' : 'Dwa Admin retire.', 'success');
+    await loadAdminUsers();
+  } catch (error) {
+    showToast('Chanjman an pa fèt: '+(error.message || 'Erè'), 'error');
+  }
+}
+
+async function getCurrentAuthSession() {
+  if (!supabaseReady || !supabaseClient) throw new Error('Tanpri konekte sou kont NVG ou an.');
+  const {data:{session}} = await supabaseClient.auth.getSession();
+  if (!session?.user?.id) throw new Error('Sesyon ou fini. Tanpri konekte ankò.');
+  return session;
+}
+
+function renderSupportThreadRows(rows, targetId) {
+  const box = document.getElementById(targetId);
+  if (!box) return;
+  if (!rows.length) {
+    box.innerHTML = '<div class="message">👋 Ou poko gen mesaj isit la. Ekri admin nan anba a si ou bezwen èd.</div>';
+    return;
+  }
+  box.innerHTML = rows.map(row => {
+    const mine = row.role === 'user';
+    const who = mine ? 'Ou' : 'NVG Admin';
+    return '<div class="message '+(mine?'mine':'')+'"><b>'+who+'</b><br>'+escapeHtml(row.content||'')+'<br><small class="muted">'+new Date(row.created_at).toLocaleString()+'</small></div>';
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+async function loadSupportThread() {
+  const box = document.getElementById('supportThread');
+  if (!box || !supabaseReady || !supabaseClient) return;
+  try {
+    const session = await getCurrentAuthSession();
+    const {data,error} = await supabaseClient.from('messages').select('id,user_id,role,content,created_at').eq('user_id',session.user.id).in('role',['user','admin']).order('created_at',{ascending:true}).limit(200);
+    if (error) throw error;
+    renderSupportThreadRows(data||[],'supportThread');
+  } catch (error) {
+    box.innerHTML = '<div class="message">⚠️ '+escapeHtml(error.message||'Pa kapab chaje mesaj yo.')+'</div>';
+  }
+}
+
+async function sendSupportMessage() {
+  const input = document.getElementById('supportAdminInput');
+  const status = document.getElementById('supportMessageStatus');
+  const content = (input?.value||'').trim();
+  if (!content) return;
+  const button = document.querySelector('#adminChat button[onclick="sendSupportMessage()"]');
+  if (button) button.disabled = true;
+  try {
+    const session = await getCurrentAuthSession();
+    const {error} = await supabaseClient.from('messages').insert({user_id:session.user.id,role:'user',content});
+    if (error) throw error;
+    input.value = '';
+    if (status) status.textContent = 'Mesaj ou voye. Admin nan ap reponn ou isit la.';
+    await loadSupportThread();
+  } catch (error) {
+    showToast('Mesaj la pa voye: '+(error.message||'erè koneksyon'), 'error');
+  } finally {
+    if (button) button.disabled = false;
+  }
+}
+
+async function loadAdminSupportInbox() {
+  const list = document.getElementById('adminSupportInboxList');
+  const count = document.getElementById('supportInboxCount');
+  if (!list || !isAdminUser() || !supabaseReady || !supabaseClient) return;
+  try {
+    const session = await getCurrentAuthSession();
+    const {data,error} = await supabaseClient.from('messages').select('id,user_id,role,content,created_at').in('role',['user','admin']).order('created_at',{ascending:true}).limit(500);
+    if (error) throw error;
+    const rows = data||[];
+    const ids = [...new Set(rows.map(x=>x.user_id))];
+    if (count) count.textContent = ids.length+' conversations';
+    if (!rows.length) {
+      list.innerHTML = '<p class="notice">Pa gen mesaj kliyan ankò.</p>';
+      return;
+    }
+    list.innerHTML = ids.map(uid => {
+      const thread = rows.filter(x=>x.user_id===uid);
+      const last = thread[thread.length-1];
+      const threadHtml = thread.map(x=>'<div class="message '+(x.role==='admin'?'':'mine')+'"><b>'+(x.role==='admin'?'Admin':'Kliyan')+'</b><br>'+escapeHtml(x.content||'')+'<br><small class="muted">'+new Date(x.created_at).toLocaleString()+'</small></div>').join('');
+      return '<div class="card" style="margin:10px 0;border:1px solid rgba(255,255,255,.12)"><b class="gold">Kliyan: '+escapeHtml(uid)+'</b><div class="chatbox" style="max-height:260px;margin:8px 0">'+threadHtml+'</div><div class="row" style="gap:8px"><input id="adminReply-'+uid+'" placeholder="Ekri repons pou kliyan sa a..." style="margin:0"><button class="btn goldbtn" onclick="sendAdminSupportReply(\''+uid+'\')">Reply</button></div><small class="muted">Dènye mesaj: '+new Date(last.created_at).toLocaleString()+'</small></div>';
+    }).join('');
+  } catch (error) {
+    list.innerHTML = '<p class="notice">⚠️ '+escapeHtml(error.message||'Pa kapab chaje inbox la.')+'</p>';
+  }
+}
+
+async function sendAdminSupportReply(userId) {
+  if (!isAdminUser()) return showToast('Aksè sa a rezève pou administratè a.', 'error');
+  const input = document.getElementById('adminReply-'+userId);
+  const content = (input?.value||'').trim();
+  if (!content) return;
+  try {
+    const session = await getCurrentAuthSession();
+    const {error} = await supabaseClient.from('messages').insert({user_id:userId,role:'admin',content});
+    if (error) throw error;
+    input.value = '';
+    showToast('Repons ou an voye bay kliyan an.', 'success');
+    await loadAdminSupportInbox();
+  } catch (error) {
+    showToast('Repons lan pa voye: '+(error.message||'erè'), 'error');
+  }
+}
+
+function getOwnerLinks() {
+  try { return JSON.parse(localStorage.getItem('nvg_owner_demo') || '{}'); }
+  catch (e) { return {}; }
+}
+
+function saveOwner() {
+  if (!isAdminUser()) return;
+  localStorage.setItem('nvg_owner_demo', JSON.stringify({
+    name: document.getElementById('ownerName').value,
+    email: ADMIN_EMAIL,
+    wa: document.getElementById('ownerWA').value.trim(),
+    tg: document.getElementById('ownerTG').value.trim(),
+    play: document.getElementById('ownerPlay').value.trim()
+  }));
+  showToast('Owner settings saved successfully!', 'success');
+}
+
+function openCommunity(kind) {
+  const data = getOwnerLinks();
+  const url = kind === 'wa' ? data.wa : data.tg;
+  if (!url || !/^https:\/\/(wa\.me|chat\.whatsapp\.com|t\.me)\//i.test(url)) {
+    return showToast('The administrator has not configured a valid ' + (kind === 'wa' ? 'WhatsApp' : 'Telegram') + ' group link yet.', 'info');
+  }
+  window.open(url, '_blank', 'noopener');
+}
+
+function openPlayStore() {
+  const data = getOwnerLinks();
+  if (!data.play || !/^https:\/\/play\.google\.com\//i.test(data.play)) {
+    return showToast('The official Google Play Store link will be added after publication.', 'info');
+  }
+  window.open(data.play, '_blank', 'noopener');
+}
+
+function renderAnnouncement(item, admin = false) {
+  const node = document.createElement('div');
+  node.className = 'announcement-item';
+  const title = document.createElement('b');
+  title.className = 'gold';
+  title.textContent = item.title || 'NVG Update';
+  node.appendChild(title);
+  if (item.body) {
+    const copy = document.createElement('div');
+    copy.className = 'announcement-copy';
+    const moving = document.createElement('span');
+    moving.textContent = item.body;
+    copy.appendChild(moving);
+    node.appendChild(copy);
+  }
+  if (item.media_url && item.media_type === 'image') {
+    const img = document.createElement('img');
+    img.src = item.media_url;
+    img.alt = item.title || 'NVG announcement image';
+    img.loading = 'lazy';
+    node.appendChild(img);
+  } else if (item.media_url && item.media_type === 'video') {
+    const video = document.createElement('video');
+    video.src = item.media_url;
+    video.controls = true;
+    video.preload = 'metadata';
+    node.appendChild(video);
+  }
+  if (admin) {
+    const del = document.createElement('button');
+    del.className = 'btn dark';
+    del.style.cssText = 'margin-top:8px;padding:8px';
+    del.textContent = 'DELETE';
+    del.addEventListener('click', () => deleteAnnouncement(item.id));
+    node.appendChild(del);
+  }
+  return node;
+}
+
+async function loadAnnouncements() {
+  const feed = document.getElementById('announcementFeed');
+  const adminList = document.getElementById('adminAds');
+  if (!feed || !supabaseClient) return;
+  try {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session?.access_token) return;
+    const response = await fetch(`${PAYMENT_API_BASE}/api/announcements`, {
+      headers: { Authorization: `Bearer ${session.access_token}` }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Could not load announcements.');
+    feed.replaceChildren();
+    if (adminList) adminList.replaceChildren();
+    const items = Array.isArray(data.announcements) ? data.announcements : [];
+    if (!items.length) {
+      feed.innerHTML = '<p class="muted" style="padding:12px">No platform announcements yet.</p>';
+      return;
+    }
+    const track = document.createElement('div');
+    track.className = 'announcement-track';
+    const ordered = [...items].reverse();
+    for (const item of ordered) track.appendChild(renderAnnouncement(item));
+    // Duplicate the cards so the ticker loops continuously without an empty gap.
+    for (const item of ordered) track.appendChild(renderAnnouncement(item));
+    feed.appendChild(track);
+    if (adminList && isAdminUser()) {
+      for (const item of items) adminList.appendChild(renderAnnouncement(item, true));
+    }
+  } catch (error) {
+    console.warn('Announcement feed unavailable:', error);
+    feed.innerHTML = '<p class="muted">Announcements are temporarily unavailable.</p>';
+  }
+}
+
+async function uploadAnnouncementMedia(file, session) {
+  if (!file) return { type: 'text', url: '' };
+  const allowed = ['image/jpeg','image/png','image/webp','image/gif','video/mp4','video/webm','video/quicktime'];
+  if (!allowed.includes(file.type)) throw new Error('Choose a supported image or video file.');
+  if (file.size > 100 * 1024 * 1024) throw new Error('File is larger than 100 MB.');
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const path = (account?.id || 'admin') + '/' + Date.now() + '-' + safeName;
+  const { error } = await supabaseClient.storage.from('nvg-announcements').upload(path, file, {
+    cacheControl: '3600',
+    contentType: file.type,
+    upsert: false
+  });
+  if (error) throw new Error('Media upload failed: ' + error.message);
+  const { data } = supabaseClient.storage.from('nvg-announcements').getPublicUrl(path);
+  return { type: file.type.startsWith('video/') ? 'video' : 'image', url: data.publicUrl };
+}
+
+async function addAnnouncement() {
+  if (!isAdminUser()) return showToast('Administrator access required.', 'error');
+  const title = document.getElementById('adTitle').value.trim();
+  const body = document.getElementById('adText').value.trim();
+  const fileInput = document.getElementById('adMediaFile');
+  const file = fileInput?.files?.[0] || null;
+  if (!title) return showToast('Please enter an announcement title.', 'error');
+  if (!body && !file) return showToast('Add announcement text or choose an image/video.', 'error');
+  const button = document.getElementById('publishAnnouncementBtn');
+  const status = document.getElementById('adMediaStatus');
+  button.disabled = true;
+  button.textContent = 'UPLOADING / PUBLISHING...';
+  try {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session?.access_token) throw new Error('Please sign in again.');
+    status.textContent = file ? 'Uploading media to secure storage...' : 'Publishing announcement...';
+    const uploaded = await uploadAnnouncementMedia(file, session);
+    const response = await fetch(`${PAYMENT_API_BASE}/api/admin/announcements`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ title, body, media_type: uploaded.type, media_url: uploaded.url })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Could not publish announcement.');
+    document.getElementById('adTitle').value = '';
+    document.getElementById('adText').value = '';
+    if (fileInput) fileInput.value = '';
+    status.textContent = '';
+    await loadAnnouncements();
+    showToast('Announcement published for all signed-in users.', 'success');
+  } catch (error) {
+    status.textContent = '';
+    showToast(error.message || 'Announcement could not be published.', 'error');
+  } finally {
+    button.disabled = false;
+    button.textContent = 'PUBLISH ANNOUNCEMENT';
+  }
+}
+
+async function deleteAnnouncement(id) {
+  if (!isAdminUser()) return showToast('Administrator access required.', 'error');
+  if (!confirm('Delete this announcement for everyone?')) return;
+  try {
+    const { data: { session } } = await supabaseClient.auth.getSession();
+    if (!session?.access_token) throw new Error('Please sign in again.');
+    const response = await fetch(`${PAYMENT_API_BASE}/api/admin/announcements/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${session.access_token}` }
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Could not delete announcement.');
+    await loadAnnouncements();
+    showToast('Announcement deleted.', 'success');
+  } catch (error) {
+    showToast(error.message || 'Delete failed.', 'error');
+  }
+}
+
+function addGroup() {
+  if (!isAdminUser()) return;
+  const name = document.getElementById('groupName').value.trim();
+  const url = document.getElementById('groupUrl').value.trim();
+  if (!name || !/^https:\/\/(chat\.whatsapp\.com|wa\.me|t\.me)\//i.test(url)) {
+    return showToast('Enter a valid group name and WhatsApp/Telegram HTTPS link.', 'error');
+  }
+  const html = `<div class="plan"><a href="${escapeHtml(url)}" target="_blank" rel="noopener" style="color:var(--gold);font-weight:700">${escapeHtml(name)} — Open Group →</a></div>`;
+  document.getElementById('adminGroups').insertAdjacentHTML('beforeend', html);
+  document.getElementById('supportGroupsList').insertAdjacentHTML('beforeend', html);
+  document.getElementById('groupCount').textContent = document.getElementById('adminGroups').children.length;
+  document.getElementById('groupName').value = '';
+  document.getElementById('groupUrl').value = '';
+  showToast('Community group added!', 'success');
+}
+
+function tradeDemo(side) {
+  showToast(`${side} order on XAUUSD recorded in terminal.`, 'info');
+}
+
+function applyLanguage() {
+  const lang = document.getElementById('language').value;
+  const dict = {
+    en: {
+      login_tab: 'Login',
+      register_tab: 'Create Account',
+      email_lbl: 'Email Address',
+      email_lbl2: 'Email Address',
+      pass_lbl: 'Secret Code / Password',
+      login_btn: 'LOGIN TO ACCOUNT',
+      login_note: 'Only users who have created a registered account on Supabase can sign in. If you do not have an account yet, click Create Account.',
+      fullname_lbl: 'Full Name',
+      country_lbl: 'Country',
+      phone_lbl: 'WhatsApp or Telegram Number',
+      ref_lbl: 'Referral Code (Optional)',
+      create_pass_lbl: 'Secret Code (Min 6 characters)',
+      confirm_pass_lbl: 'Confirm Secret Code',
+      create_btn: 'CREATE ACCOUNT'
+    },
+    fr: {
+      login_tab: 'Connexion',
+      register_tab: 'Créer un Compte',
+      email_lbl: 'Adresse Email',
+      email_lbl2: 'Adresse Email',
+      pass_lbl: 'Code Secret / Mot de passe',
+      login_btn: 'SE CONNECTER',
+      login_note: 'Seuls les utilisateurs ayant créé un compte enregistré sur Supabase peuvent se connecter. Cliquez sur Créer un Compte pour vous inscrire.',
+      fullname_lbl: 'Nom Complet',
+      country_lbl: 'Pays',
+      phone_lbl: 'Numéro WhatsApp ou Telegram',
+      ref_lbl: 'Code de Parrainage (Optionnel)',
+      create_pass_lbl: 'Code Secret (Min 6 caractères)',
+      confirm_pass_lbl: 'Confirmer le Code Secret',
+      create_btn: 'CRÉER UN COMPTE'
+    }
+  };
+  const t = dict[lang] || dict.en;
+  document.querySelectorAll('[data-i18n]').forEach(el => {
+    const k = el.getAttribute('data-i18n');
+    if (t[k]) el.textContent = t[k];
+  });
+}
+
+// Boot Application in English by default
+window.addEventListener('DOMContentLoaded', () => {
+  // Clear legacy browser-stored gateway credentials; private keys belong on the server.
+  try { localStorage.removeItem('nvg_payment_api_cfg'); } catch (e) {}
+  document.getElementById('language').value = 'en';
+  const incomingRef = new URLSearchParams(window.location.search).get('ref');
+  if (incomingRef) document.getElementById('referral').value = incomingRef;
+  if (document.getElementById('profileLangSelect')) {
+    document.getElementById('profileLangSelect').value = 'en';
+  }
+  applyLanguage();
+  initSupabase();
+  setTimeout(() => { if (isAdminUser()) loadGrandWallet(); }, 1200);
+  try { localStorage.removeItem('nvg_active_session'); } catch (e) {}
+});
+</script>
+</body>
+</html> + Number(n || 0).toFixed(2);
+    document.getElementById('gwRecorded').textContent = money(data.totals?.recordedUsd);
+    document.getElementById('gwVerified').textContent = money(data.totals?.verifiedUsd);
+    document.getElementById('gwBatchTotal').textContent = money(data.totals?.batchUsd);
+    const entries = data.treasury || [];
+    box.innerHTML = entries.length ? entries.map(e =>
+      '<div class="card" style="margin-top:10px;padding:12px"><b>'+money(e.amount_usd)+'</b> — '+escapeHtml(e.reference)+
+      '<div class="notice">Estati: '+(e.verified_at?'VERIFYE':'POKO VERIFYE')+' · '+new Date(e.created_at).toLocaleString()+'</div>'+
+      (e.proof_url?'<a href="'+escapeHtml(e.proof_url)+'" target="_blank" rel="noopener">Gade prèv</a>':'')+
+      (e.notes?'<div>'+escapeHtml(e.notes)+'</div>':'')+'</div>'
+    ).join('') : '<p class="notice">Pa gen antre nan Grand Wallet ankò.</p>';
+    document.getElementById('gwStatus').textContent = 'Chajman fini. Antre ki poko verifye yo pa disponib pou distribisyon.';
+  } catch (error) {
+    box.innerHTML = '<p class="notice">⚠️ '+escapeHtml(error.message || 'Erè')+'</p>';
+  }
+}
+async function saveGrandWalletEntry() {
+  if (!isAdminUser()) return showToast('Aksè sa a rezève pou admin.', 'error');
+  const amount = Number(document.getElementById('gwAmount').value);
+  const reference = document.getElementById('gwReference').value.trim();
+  const proof_url = document.getElementById('gwProof').value.trim();
+  const notes = document.getElementById('gwNotes').value.trim();
+  if (!Number.isFinite(amount) || amount <= 0 || !reference) return showToast('Antre montan an ak referans tranzaksyon an.', 'error');
+  const button = document.getElementById('gwSaveBtn');
+  button.disabled = true;
+  try {
+    const session = await getCurrentAuthSession();
+    const response = await fetch(PAYMENT_API_BASE + '/api/admin/grand-wallet/entries', {
+      method:'POST', headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
+      body:JSON.stringify({amount_usd:amount,reference,proof_url,notes})
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'Antre a pa anrejistre.');
+    document.getElementById('gwAmount').value = '';
+    document.getElementById('gwReference').value = '';
+    document.getElementById('gwProof').value = '';
+    document.getElementById('gwNotes').value = '';
+    document.getElementById('gwStatus').textContent = data.message || 'Antre a anrejistre.';
+    await loadGrandWallet();
+    showToast('Antre a anrejistre kòm poko verifye.', 'success');
+  } catch (error) {
+    showToast(error.message || 'Erè pandan anrejistreman.', 'error');
+  } finally { button.disabled = false; }
 }
 
 async function loadAdminUsers() {
