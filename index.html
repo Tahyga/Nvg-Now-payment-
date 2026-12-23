@@ -3288,9 +3288,7 @@ window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => { if (isAdminUser()) loadGrandWallet(); }, 1200);
   try { localStorage.removeItem('nvg_active_session'); } catch (e) {}
 });
-</script>
-</body>
-</html> + Number(n || 0).toFixed(2);
++ Number(n || 0).toFixed(2);
     document.getElementById('gwRecorded').textContent = money(data.totals?.recordedUsd);
     document.getElementById('gwVerified').textContent = money(data.totals?.verifiedUsd);
     document.getElementById('gwBatchTotal').textContent = money(data.totals?.batchUsd);
@@ -3754,6 +3752,7 @@ window.addEventListener('DOMContentLoaded', () => {
   initSupabase();
   try { localStorage.removeItem('nvg_active_session'); } catch (e) {}
 });
+
 </script>
 </body>
 </html>
