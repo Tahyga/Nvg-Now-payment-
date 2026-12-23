@@ -1364,7 +1364,7 @@ input:checked + .slider:before {
 
 <!-- INVESTMENT & REALISTIC MINING MACHINE PAGE -->
 <section class="page" id="invest">
-  <h2>⏳ Investment & ASIC Center</h2>
+  <h2>⏳ Investment & NVG Mining Demo</h2>
   <div class="tabs">
     <button class="selected" onclick="investTab('mining',this)">📈 Invest</button>
     <button onclick="investTab('trading',this)">📈 Trading</button>
@@ -1374,7 +1374,7 @@ input:checked + .slider:before {
   <div id="mining">
     <div class="card">
       <div class="row">
-        <h3 class="gold" style="margin:0">NVG Antminer S21 Hydro Rig</h3>
+        <h3 class="gold" style="margin:0">NVG Mining — Demo Visual</h3>
         <span id="rigStatusTag" class="badge-status badge-warn">STANDBY</span>
       </div>
 
@@ -1574,7 +1574,7 @@ input:checked + .slider:before {
     </div>
 
     <div class="chatbox" id="chatMessages">
-      <div class="message">🤖 <b>NVG AI Assistant:</b> Welcome to NVG MINING! I am your intelligent platform guide. Ask me anything about deposits, profit-only withdrawals, ASIC S21 Hydro mining, trading plans, compound interest, weekend schedules, Lucky Spin rewards, referrals, or your live account balance.</div>
+      <div class="message">🤖 <b>NVG AI Assistant:</b> Welcome to NVG MINING! I am your intelligent platform guide. Ask me anything about deposits, profit-only withdrawals, NVG Mining demo, illustrative plan projections, deposits, payment status, referrals, and your account records.</div>
     </div>
 
     <div class="row" style="gap:8px">
@@ -1783,10 +1783,10 @@ input:checked + .slider:before {
     <div class="switch-row">
       <div>
         <strong style="font-size:13.5px">💸 Auto-Approve Profit Withdrawals</strong>
-        <div class="notice">Automatically dispatch profit payouts via API without manual review.</div>
+        <div class="notice">Automatic payouts are disabled. Withdrawals require manual verification until payout processing is securely configured.</div>
       </div>
       <label class="toggle">
-        <input type="checkbox" id="autoWithdrawToggle" checked>
+        <input type="checkbox" id="autoWithdrawToggle">
         <span class="slider"></span>
       </label>
     </div>
@@ -1798,7 +1798,7 @@ input:checked + .slider:before {
 
     <div style="margin-top:12px">
       <span class="notice">Webhook Callback URL (Paste this URL into your payment gateway IPN settings):</span>
-      <div id="webhookUrlDisplay" class="code-snippet">https://nvg-mining.app/api/webhooks/crypto-ipn</div>
+      <div id="webhookUrlDisplay" class="code-snippet">https://nvg-payments-api.misterabout2.workers.dev/api/nowpayments/ipn</div>
     </div>
   </div>
 
@@ -2446,64 +2446,13 @@ function selectPlan(kind, index) {
   calculateCompound();
   document.getElementById('compoundResult').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
-function startMining(customHashrate = '335.00 TH/s') {
-  if (miningInterval) {
-    return showToast('The ASIC mining rig is already running!', 'info');
+function startMining() {
+  const status = document.getElementById('rigStatusTag');
+  if (status) {
+    status.className = 'badge-status badge-warn';
+    status.textContent = 'DEMO ONLY — NOT CONNECTED';
   }
-
-  const day = new Date().getDay();
-  if (day === 0 || day === 6) {
-    document.getElementById('rigStatusTag').className = 'badge-status badge-err';
-    document.getElementById('rigStatusTag').textContent = 'WEEKEND PAUSE';
-    document.getElementById('ledErr').classList.add('paused');
-    return showToast('Mining schedule is paused on Saturday and Sunday. It resumes automatically on Monday.', 'info');
-  }
-
-  // Activate Realistic ASIC Rig Visuals
-  const rigBox = document.getElementById('asicRigBox');
-  rigBox.classList.add('running');
-  document.getElementById('rigStatusTag').className = 'badge-status badge-ok';
-  document.getElementById('rigStatusTag').textContent = '● MINING ACTIVE';
-  document.getElementById('ledNet').classList.add('on');
-  document.getElementById('ledHash').classList.add('on');
-  document.getElementById('ledErr').classList.remove('paused');
-  document.getElementById('asicFreq').textContent = '645 MHz • OPTIMAL';
-  document.getElementById('asicHashrate').textContent = customHashrate;
-  document.getElementById('asicTemp').textContent = '61°C';
-  document.getElementById('asicRpm').textContent = '6,420 RPM';
-  document.getElementById('startMiningBtn').textContent = '⚡ MINING RIG RUNNING...';
-  document.getElementById('startMiningBtn').disabled = true;
-
-  showToast('NVG Antminer S21 Hydro powered on!', 'success');
-
-  miningInterval = setInterval(() => {
-    const nowDay = new Date().getDay();
-    if (nowDay === 0 || nowDay === 6) return;
-
-    miningSeconds--;
-    const elapsed = 86400 - miningSeconds;
-    const pct = Math.min(100, Math.max(2, (elapsed / 86400) * 100));
-    document.getElementById('miningProgressBar').style.width = pct + '%';
-
-    // Subtle realistic telemetry fluctuation
-    const jitterTemp = 60 + Math.floor(Math.random() * 4);
-    const jitterRpm = 6380 + Math.floor(Math.random() * 90);
-    document.getElementById('asicTemp').textContent = jitterTemp + '°C';
-    document.getElementById('asicRpm').textContent = jitterRpm.toLocaleString() + ' RPM';
-
-    const h = String(Math.floor(miningSeconds / 3600)).padStart(2, '0');
-    const m = String(Math.floor((miningSeconds % 3600) / 60)).padStart(2, '0');
-    const s = String(miningSeconds % 60).padStart(2, '0');
-    document.getElementById('timer').textContent = `${h}:${m}:${s}`;
-
-    if (miningSeconds <= 0) {
-      clearInterval(miningInterval);
-      miningInterval = null;
-      rigBox.classList.remove('running');
-      document.getElementById('startMiningBtn').disabled = false;
-      document.getElementById('startMiningBtn').textContent = '⚡ POWER ON MINING RIG';
-    }
-  }, 1000);
+  showToast('NVG Mining ekran sa a se yon demonstrasyon. Li pa konekte ak machin fizik epi li pa jenere pwofi.', 'info');
 }
 
 /* =========================================================
@@ -2518,7 +2467,8 @@ function spinWheel(source) {
   }
   spinDone = true;
 
-  // First-spin preview is fixed at $0.10; this browser demo never credits a wallet.\n  const prizeIndex = 0;
+  // First-spin preview is fixed at $0.10; this browser demo never credits a wallet.
+  const prizeIndex = 0;
   currentSpinReward = wheelPrizes[prizeIndex];
   const segmentAngle = 360 / wheelPrizes.length;
   const targetDeg = 1800 + (360 - (prizeIndex * segmentAngle + segmentAngle / 2));
