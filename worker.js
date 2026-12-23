@@ -359,6 +359,28 @@ async function createAnnouncement(request, env) {
   });
   return json({ announcement: Array.isArray(saved.data) ? saved.data[0] : null }, 201);
 }
+async function updateAnnouncement(request, env, id) {
+  const admin = await requireAdmin(request, env);
+  if (!admin) return json({ error: "Administrator access required." }, 403);
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Invalid announcement ID." }, 400);
+  const body = await readJson(request);
+  const title = String(body.title || "").trim();
+  const message = String(body.body || "").trim();
+  if (!title || title.length > 160 || message.length > 5000) return json({ error: "Enter a title (1–160 characters) and message (up to 5000 characters)." }, 400);
+  const patch = { title, body: message };
+  if (body.media_type !== undefined || body.media_url !== undefined) {
+    const mediaType = String(body.media_type || "text");
+    const mediaUrl = String(body.media_url || "").trim();
+    if (!["text", "image", "video"].includes(mediaType)) return json({ error: "Unsupported media type." }, 400);
+    if (mediaUrl) { try { const parsed = new URL(mediaUrl); if (!["https:", "http:"].includes(parsed.protocol)) throw new Error(); } catch { return json({ error: "Invalid media URL." }, 400); } }
+    if (mediaType !== "text" && !mediaUrl) return json({ error: "Media URL is required." }, 400);
+    patch.media_type = mediaType; patch.media_url = mediaUrl || null;
+  }
+  const saved = await supabaseRequest(env, "/rest/v1/nvg_announcements?id=eq." + encodeURIComponent(id), {
+    method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify(patch)
+  });
+  return json({ announcement: Array.isArray(saved.data) ? saved.data[0] : null });
+}
 async function deleteAnnouncement(request, env, id) {
   const admin = await requireAdmin(request, env);
   if (!admin) return json({ error: "Administrator access required." }, 403);
@@ -481,6 +503,7 @@ export default {
       else if (url.pathname === "/api/nowpayments/ipn" && request.method === "POST") response = await handleIpn(request, env);
       else if (url.pathname === "/api/announcements" && request.method === "GET") response = await listAnnouncements(request, env);
       else if (url.pathname === "/api/admin/announcements" && request.method === "POST") response = await createAnnouncement(request, env);
+      else if (url.pathname.startsWith("/api/admin/announcements/") && request.method === "PUT") response = await updateAnnouncement(request, env, url.pathname.split("/").pop());
       else if (url.pathname.startsWith("/api/admin/announcements/") && request.method === "DELETE") response = await deleteAnnouncement(request, env, url.pathname.split("/").pop());
       else if (url.pathname === "/api/ai/chat" && request.method === "POST") response = await aiChat(request, env);
       else if (url.pathname === "/api/ai/guide-image" && request.method === "GET") response = await serveNvgGuideImage(url);
