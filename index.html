@@ -1029,13 +1029,13 @@ input:checked + .slider:before {
 .announcement-heading {display:flex;align-items:center;gap:8px;color:var(--gold);font-size:12px;letter-spacing:.8px;margin-bottom:8px}
 .live-dot {width:7px;height:7px;border-radius:50%;background:#10c99b;box-shadow:0 0 9px #10c99b}
 .announcement-feed {overflow:hidden;width:100%;border-radius:10px}
-.announcement-track {display:flex;align-items:stretch;gap:10px;width:max-content;animation:nvgAnnouncementScroll 42s linear infinite}
+.announcement-track {display:flex;align-items:stretch;gap:10px;width:max-content;animation:nvgAnnouncementScroll var(--nvg-announcement-speed,42s) linear infinite}
 .announcement-track:hover {animation-play-state:paused}
 .announcement-item {width:min(285px,78vw);flex:0 0 min(285px,78vw);padding:10px;border:1px solid #6b3a38;border-radius:12px;background:#241116;overflow:hidden}
 .announcement-item p {color:#f5e8e9;line-height:1.4}
 .announcement-item img,.announcement-item video {display:block;width:100%;height:145px;object-fit:cover;border-radius:9px;margin-top:8px;background:#10080a}
 .announcement-copy {overflow:hidden;white-space:nowrap;margin-top:5px}
-.announcement-copy span {display:inline-block;min-width:100%;animation:nvgAnnouncementText 15s linear infinite}
+.announcement-copy span {display:inline-block;min-width:100%;animation:nvgAnnouncementText var(--nvg-announcement-text-speed,15s) linear infinite;font-size:15px;font-weight:700}
 @keyframes nvgAnnouncementScroll {from{transform:translateX(0)}to{transform:translateX(-50%)}}
 @keyframes nvgAnnouncementText {0%{transform:translateX(0)}100%{transform:translateX(-100%)}}
 @media (prefers-reduced-motion: reduce) {
@@ -1099,6 +1099,14 @@ input:checked + .slider:before {
     <select id="language" onchange="applyLanguage()" style="width:102px;margin:0;padding:8px 6px;font-size:12px">
       <option value="en" selected>English</option>
       <option value="fr">Français</option>
+      <option value="ht">Kreyòl Ayisyen</option>
+      <option value="es">Español</option>
+      <option value="pt">Português</option>
+      <option value="de">Deutsch</option>
+      <option value="ar">العربية</option>
+      <option value="zh">中文</option>
+      <option value="hi">हिन्दी</option>
+      <option value="sw">Kiswahili</option>
     </select>
   </div>
 </header>
@@ -1237,7 +1245,7 @@ input:checked + .slider:before {
     </button>
     <button class="tile" onclick="go('invest');investTab('mining',document.querySelectorAll('#invest .tabs button')[1])">
       <div class="ico">⛏️</div>
-      <strong>ASIC Mining</strong>
+      <strong>Invest</strong>
       <small>Start 24h Rig</small>
     </button>
     <button class="tile" onclick="go('team')" style="border-color:rgba(255,189,56,0.55);background:linear-gradient(150deg,#3d1d18,#220f13)">
@@ -1359,7 +1367,7 @@ input:checked + .slider:before {
 <section class="page" id="invest">
   <h2>⏳ Investment & ASIC Center</h2>
   <div class="tabs">
-    <button class="selected" onclick="investTab('mining',this)">⛏️ ASIC Mining</button>
+    <button class="selected" onclick="investTab('mining',this)">📈 Invest</button>
     <button onclick="investTab('trading',this)">📈 Trading</button>
   </div>
 
@@ -1517,12 +1525,12 @@ input:checked + .slider:before {
           <div class="wheel-labels">
             <i style="transform:rotate(22deg)">$0.10</i>
             <i style="transform:rotate(67deg)">$0.50</i>
-            <i style="transform:rotate(112deg)">$1.00</i>
-            <i style="transform:rotate(157deg)">$0.10</i>
-            <i style="transform:rotate(202deg)">$2.00</i>
-            <i style="transform:rotate(247deg)">$0.25</i>
-            <i style="transform:rotate(292deg)">$5.00</i>
-            <i style="transform:rotate(337deg)">$0.10</i>
+            <i style="transform:rotate(112deg)">$1</i>
+            <i style="transform:rotate(157deg)">$5</i>
+            <i style="transform:rotate(202deg)">$10</i>
+            <i style="transform:rotate(247deg)">$50</i>
+            <i style="transform:rotate(292deg)">$100</i>
+            <i style="transform:rotate(337deg)">$1000</i>
           </div>
           <div class="wheel-center-cap">NVG</div>
         </div>
@@ -1624,6 +1632,7 @@ input:checked + .slider:before {
     <select id="profileLangSelect" onchange="syncProfileLanguage(this.value)">
       <option value="en">English</option>
       <option value="fr">Français</option>
+      <option value="ht">Kreyòl Ayisyen</option><option value="es">Español</option><option value="pt">Português</option><option value="de">Deutsch</option><option value="ar">العربية</option><option value="zh">中文</option><option value="hi">हिन्दी</option><option value="sw">Kiswahili</option>
     </select>
   </div>
 
@@ -1821,7 +1830,12 @@ input:checked + .slider:before {
     <input id="adMediaFile" type="file" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime">
     <p class="notice">Choose a file from your phone. Supported: JPG, PNG, WEBP, GIF, MP4, WEBM, MOV. Maximum 100 MB.</p>
     <div id="adMediaStatus" class="notice" aria-live="polite"></div>
+    <label>Announcement scroll speed (seconds per loop)</label>
+    <input id="announcementSpeed" type="number" min="5" max="120" step="1" value="42" onchange="setAnnouncementSpeed(this.value)">
+    <p class="notice">Pi piti kantite segonn = anons yo defile pi vit. Valè ant 5 ak 120 segonn.</p>
+    <input id="editingAnnouncementId" type="hidden">
     <button class="btn" id="publishAnnouncementBtn" onclick="addAnnouncement()">PUBLISH ANNOUNCEMENT</button>
+    <button class="btn dark hidden" id="cancelAnnouncementEditBtn" onclick="cancelAnnouncementEdit()">CANCEL EDIT</button>
     <div id="adminAds"></div>
   </div>
 
@@ -1848,7 +1862,7 @@ input:checked + .slider:before {
 
 <nav>
   <button class="active" data-id="home" onclick="go('home')"><b>⌂</b>Home</button>
-  <button data-id="invest" onclick="go('invest')"><b>⛏</b>Mining</button>
+  <button data-id="invest" onclick="go('invest')"><b>📈</b>Invest</button>
   <button data-id="team" onclick="go('team')"><b>👥</b>Team</button>
   <button data-id="wallet" onclick="go('wallet')"><b>▣</b>Wallet</button>
   <button data-id="profile" onclick="go('profile')"><b>♙</b>Profile</button>
@@ -1930,13 +1944,25 @@ function initSupabase() {
   supabaseReady = false;
 }
 
+function setAnnouncementSpeed(value, notify = true) {
+  const seconds = Math.max(5, Math.min(120, Number(value) || 42));
+  document.documentElement.style.setProperty('--nvg-announcement-speed', seconds + 's');
+  document.documentElement.style.setProperty('--nvg-announcement-text-speed', Math.max(5, seconds * 0.36) + 's');
+  const input = document.getElementById('announcementSpeed'); if (input) input.value = seconds;
+  try { localStorage.setItem('nvg_announcement_speed', String(seconds)); } catch (e) {}
+  if (notify) showToast('Announcement speed updated.', 'success');
+}
+
 function syncProfileLanguage(val) {
   const topLang = document.getElementById('language');
   if (topLang) {
     topLang.value = val;
+    localStorage.setItem('nvg_language', val);
     applyLanguage();
   }
-  showToast('Language updated to ' + (val === 'fr' ? 'Français' : 'English'), 'success');
+  const names = {en:'English',fr:'Français',ht:'Kreyòl Ayisyen',es:'Español',pt:'Português',de:'Deutsch',ar:'العربية',zh:'中文',hi:'हिन्दी',sw:'Kiswahili'};
+  const profile = document.getElementById('profileLangSelect'); if (profile) profile.value = val;
+  showToast('Language updated to ' + (names[val] || 'English'), 'success');
 }
 
 async function checkExistingSession() {
@@ -2485,7 +2511,7 @@ function startMining(customHashrate = '335.00 TH/s') {
    8. LUCKY SPIN WHEEL (SYNCED BETWEEN HOME & DRAW PAGE)
    ========================================================= */
 // UI preview only. No real reward is credited by this browser-only wheel.
-const wheelPrizes = [0.10];
+const wheelPrizes = [0.10, 0.50, 1, 5, 10, 50, 100, 1000];
 
 function spinWheel(source) {
   if (spinDone) {
@@ -3080,6 +3106,10 @@ function renderAnnouncement(item, admin = false) {
     node.appendChild(video);
   }
   if (admin) {
+    const edit = document.createElement('button');
+    edit.className = 'btn'; edit.style.cssText = 'margin-top:8px;padding:8px;margin-right:6px'; edit.textContent = 'EDIT';
+    edit.addEventListener('click', () => editAnnouncement(item));
+    node.appendChild(edit);
     const del = document.createElement('button');
     del.className = 'btn dark';
     del.style.cssText = 'margin-top:8px;padding:8px';
@@ -3142,12 +3172,32 @@ async function uploadAnnouncementMedia(file, session) {
   return { type: file.type.startsWith('video/') ? 'video' : 'image', url: data.publicUrl };
 }
 
+function editAnnouncement(item) {
+  if (!isAdminUser()) return showToast('Administrator access required.', 'error');
+  document.getElementById('editingAnnouncementId').value = item.id;
+  document.getElementById('adTitle').value = item.title || '';
+  document.getElementById('adText').value = item.body || '';
+  document.getElementById('adMediaFile').value = '';
+  document.getElementById('adMediaStatus').textContent = item.media_url ? 'Current media will be kept unless you select a replacement file.' : 'No media attached.';
+  document.getElementById('publishAnnouncementBtn').textContent = 'SAVE ANNOUNCEMENT CHANGES';
+  document.getElementById('cancelAnnouncementEditBtn').classList.remove('hidden');
+  document.getElementById('adTitle').scrollIntoView({behavior:'smooth',block:'center'});
+}
+function cancelAnnouncementEdit() {
+  document.getElementById('editingAnnouncementId').value = '';
+  document.getElementById('adTitle').value = ''; document.getElementById('adText').value = '';
+  document.getElementById('adMediaFile').value = ''; document.getElementById('adMediaStatus').textContent = '';
+  document.getElementById('publishAnnouncementBtn').textContent = 'PUBLISH ANNOUNCEMENT';
+  document.getElementById('cancelAnnouncementEditBtn').classList.add('hidden');
+}
+
 async function addAnnouncement() {
   if (!isAdminUser()) return showToast('Administrator access required.', 'error');
   const title = document.getElementById('adTitle').value.trim();
   const body = document.getElementById('adText').value.trim();
   const fileInput = document.getElementById('adMediaFile');
   const file = fileInput?.files?.[0] || null;
+  const editingId = document.getElementById('editingAnnouncementId').value;
   if (!title) return showToast('Please enter an announcement title.', 'error');
   if (!body && !file) return showToast('Add announcement text or choose an image/video.', 'error');
   const button = document.getElementById('publishAnnouncementBtn');
@@ -3158,17 +3208,15 @@ async function addAnnouncement() {
     const { data: { session } } = await supabaseClient.auth.getSession();
     if (!session?.access_token) throw new Error('Please sign in again.');
     status.textContent = file ? 'Uploading media to secure storage...' : 'Publishing announcement...';
-    const uploaded = await uploadAnnouncementMedia(file, session);
-    const response = await fetch(`${PAYMENT_API_BASE}/api/admin/announcements`, {
-      method: 'POST',
+    const uploaded = file ? await uploadAnnouncementMedia(file, session) : null;
+    const response = await fetch(editingId ? `${PAYMENT_API_BASE}/api/admin/announcements/${encodeURIComponent(editingId)}` : `${PAYMENT_API_BASE}/api/admin/announcements`, {
+      method: editingId ? 'PUT' : 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
-      body: JSON.stringify({ title, body, media_type: uploaded.type, media_url: uploaded.url })
+      body: JSON.stringify({ title, body, ...(uploaded ? { media_type: uploaded.type, media_url: uploaded.url } : {}) })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Could not publish announcement.');
-    document.getElementById('adTitle').value = '';
-    document.getElementById('adText').value = '';
-    if (fileInput) fileInput.value = '';
+    cancelAnnouncementEdit();
     status.textContent = '';
     await loadAnnouncements();
     showToast('Announcement published for all signed-in users.', 'success');
@@ -3177,7 +3225,7 @@ async function addAnnouncement() {
     showToast(error.message || 'Announcement could not be published.', 'error');
   } finally {
     button.disabled = false;
-    button.textContent = 'PUBLISH ANNOUNCEMENT';
+    button.textContent = document.getElementById('editingAnnouncementId').value ? 'SAVE ANNOUNCEMENT CHANGES' : 'PUBLISH ANNOUNCEMENT';
   }
 }
 
@@ -3255,8 +3303,18 @@ function applyLanguage() {
       confirm_pass_lbl: 'Confirmer le Code Secret',
       create_btn: 'CRÉER UN COMPTE'
     }
+    },
+    ht: {login_tab:'Konekte',register_tab:'Kreye Kont',email_lbl:'Adrès Imèl',email_lbl2:'Adrès Imèl',pass_lbl:'Kòd Sekrè / Modpas',login_btn:'KONEKTE NAN KONT',login_note:'Konekte ak kont NVG ou.',fullname_lbl:'Non Konplè',country_lbl:'Peyi',phone_lbl:'Nimewo WhatsApp oswa Telegram',ref_lbl:'Kòd Referans (Opsyonèl)',create_pass_lbl:'Kòd Sekrè (Min 6 karaktè)',confirm_pass_lbl:'Konfime Kòd Sekrè',create_btn:'KREYE KONT'},
+    es: {login_tab:'Iniciar sesión',register_tab:'Crear cuenta',email_lbl:'Correo electrónico',email_lbl2:'Correo electrónico',pass_lbl:'Código secreto / Contraseña',login_btn:'INICIAR SESIÓN',login_note:'Inicia sesión con tu cuenta NVG.',fullname_lbl:'Nombre completo',country_lbl:'País',phone_lbl:'Número de WhatsApp o Telegram',ref_lbl:'Código de referido (Opcional)',create_pass_lbl:'Código secreto (mín. 6 caracteres)',confirm_pass_lbl:'Confirmar código secreto',create_btn:'CREAR CUENTA'},
+    pt: {login_tab:'Entrar',register_tab:'Criar conta',email_lbl:'E-mail',email_lbl2:'E-mail',pass_lbl:'Código secreto / Senha',login_btn:'ENTRAR NA CONTA',login_note:'Entre com sua conta NVG.',fullname_lbl:'Nome completo',country_lbl:'País',phone_lbl:'Número WhatsApp ou Telegram',ref_lbl:'Código de indicação (Opcional)',create_pass_lbl:'Código secreto (mín. 6 caracteres)',confirm_pass_lbl:'Confirmar código secreto',create_btn:'CRIAR CONTA'},
+    de: {login_tab:'Anmelden',register_tab:'Konto erstellen',email_lbl:'E-Mail-Adresse',email_lbl2:'E-Mail-Adresse',pass_lbl:'Geheimcode / Passwort',login_btn:'ANMELDEN',login_note:'Melde dich mit deinem NVG-Konto an.',fullname_lbl:'Vollständiger Name',country_lbl:'Land',phone_lbl:'WhatsApp- oder Telegram-Nummer',ref_lbl:'Empfehlungscode (Optional)',create_pass_lbl:'Geheimcode (mind. 6 Zeichen)',confirm_pass_lbl:'Geheimcode bestätigen',create_btn:'KONTO ERSTELLEN'},
+    ar: {login_tab:'تسجيل الدخول',register_tab:'إنشاء حساب',email_lbl:'البريد الإلكتروني',email_lbl2:'البريد الإلكتروني',pass_lbl:'الرمز السري / كلمة المرور',login_btn:'تسجيل الدخول',login_note:'سجّل الدخول إلى حساب NVG.',fullname_lbl:'الاسم الكامل',country_lbl:'الدولة',phone_lbl:'رقم واتساب أو تيليجرام',ref_lbl:'رمز الإحالة (اختياري)',create_pass_lbl:'الرمز السري (6 أحرف على الأقل)',confirm_pass_lbl:'تأكيد الرمز السري',create_btn:'إنشاء حساب'},
+    zh: {login_tab:'登录',register_tab:'创建账户',email_lbl:'电子邮箱',email_lbl2:'电子邮箱',pass_lbl:'密码',login_btn:'登录账户',login_note:'使用您的 NVG 账户登录。',fullname_lbl:'姓名',country_lbl:'国家',phone_lbl:'WhatsApp 或 Telegram 号码',ref_lbl:'推荐码（可选）',create_pass_lbl:'密码（至少 6 个字符）',confirm_pass_lbl:'确认密码',create_btn:'创建账户'},
+    hi: {login_tab:'लॉगिन',register_tab:'खाता बनाएँ',email_lbl:'ईमेल पता',email_lbl2:'ईमेल पता',pass_lbl:'गुप्त कोड / पासवर्ड',login_btn:'लॉगिन करें',login_note:'अपने NVG खाते में लॉगिन करें।',fullname_lbl:'पूरा नाम',country_lbl:'देश',phone_lbl:'WhatsApp या Telegram नंबर',ref_lbl:'रेफ़रल कोड (वैकल्पिक)',create_pass_lbl:'गुप्त कोड (कम से कम 6 अक्षर)',confirm_pass_lbl:'गुप्त कोड की पुष्टि करें',create_btn:'खाता बनाएँ'},
+    sw: {login_tab:'Ingia',register_tab:'Fungua akaunti',email_lbl:'Barua pepe',email_lbl2:'Barua pepe',pass_lbl:'Nambari ya siri / Nenosiri',login_btn:'INGIA KWENYE AKAUNTI',login_note:'Ingia kwenye akaunti yako ya NVG.',fullname_lbl:'Jina kamili',country_lbl:'Nchi',phone_lbl:'Nambari ya WhatsApp au Telegram',ref_lbl:'Msimbo wa rufaa (Hiari)',create_pass_lbl:'Nambari ya siri (angalau herufi 6)',confirm_pass_lbl:'Thibitisha nambari ya siri',create_btn:'FUNGUA AKAUNTI'}
   };
   const t = dict[lang] || dict.en;
+  const profile = document.getElementById('profileLangSelect'); if (profile) profile.value = lang;
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const k = el.getAttribute('data-i18n');
     if (t[k]) el.textContent = t[k];
@@ -3267,13 +3325,16 @@ function applyLanguage() {
 window.addEventListener('DOMContentLoaded', () => {
   // Clear legacy browser-stored gateway credentials; private keys belong on the server.
   try { localStorage.removeItem('nvg_payment_api_cfg'); } catch (e) {}
-  document.getElementById('language').value = 'en';
+  const savedLang = localStorage.getItem('nvg_language') || 'en';
+  document.getElementById('language').value = savedLang;
   const incomingRef = new URLSearchParams(window.location.search).get('ref');
   if (incomingRef) document.getElementById('referral').value = incomingRef;
   if (document.getElementById('profileLangSelect')) {
-    document.getElementById('profileLangSelect').value = 'en';
+    document.getElementById('profileLangSelect').value = savedLang;
   }
   applyLanguage();
+  const speed = Number(localStorage.getItem('nvg_announcement_speed') || 42);
+  setAnnouncementSpeed(speed, false);
   initSupabase();
   setTimeout(() => { if (isAdminUser()) loadGrandWallet(); }, 1200);
   try { localStorage.removeItem('nvg_active_session'); } catch (e) {}
