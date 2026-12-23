@@ -2918,7 +2918,7 @@ async function setUserAdminRole(userId, makeAdmin) {
   }
 }
 
-async function getCurrentAuthSession() {
+async async function getCurrentAuthSession() {
   if (!supabaseReady || !supabaseClient) throw new Error('Tanpri konekte sou kont NVG ou an.');
   const {data:{session}} = await supabaseClient.auth.getSession();
   if (!session?.user?.id) throw new Error('Sesyon ou fini. Tanpri konekte ankò.');
