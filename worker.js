@@ -15,7 +15,7 @@ function corsHeaders(request, env) {
   const allowed = allowedOrigins.has(origin) ? origin : "null";
   return {
     "access-control-allow-origin": allowed,
-    "access-control-allow-methods": "GET,POST,DELETE,OPTIONS",
+    "access-control-allow-methods": "GET,POST,PUT,DELETE,OPTIONS",
     "access-control-allow-headers": "authorization,content-type,x-nowpayments-sig",
     "vary": "Origin"
   };
