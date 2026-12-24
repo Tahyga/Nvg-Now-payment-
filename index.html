@@ -1964,7 +1964,7 @@ function syncProfileLanguage(val) {
   showToast('Language updated to ' + (names[val] || 'English'), 'success');
 }
 
-async async function checkExistingSession() {
+async function checkExistingSession() {
   if (!supabaseReady || !supabaseClient) return;
   try {
     const { data: { session } } = await supabaseClient.auth.getSession();
