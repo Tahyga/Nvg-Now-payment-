@@ -2107,6 +2107,10 @@ document.getElementById('login').onsubmit = async function(e) {
         msgEl.textContent = 'Access Denied: Account does not exist or password is incorrect.';
         return showToast('Only registered accounts can log in: ' + error.message, 'error');
       }
+      if (!data?.user) {
+        msgEl.textContent = 'Login could not be completed. Please try again.';
+        return showToast('Authentication returned no user profile. Please try again.', 'error');
+      }
 
       const meta = data.user.user_metadata || {};
       account = {
@@ -2162,46 +2166,69 @@ async function refreshCurrentUserRole() {
 }
 
 function openApp() {
-  document.getElementById('auth').classList.add('hidden');
-  document.getElementById('app').classList.remove('hidden');
+  // Reveal the authenticated app first. Optional dashboard widgets must never
+  // prevent a valid Supabase session from reaching the app.
+  const authEl = document.getElementById('auth');
+  const appEl = document.getElementById('app');
+  if (!appEl || !authEl) throw new Error('The app shell is missing from this page.');
+  authEl.classList.add('hidden');
+  appEl.classList.remove('hidden');
 
-  document.getElementById('welcome').textContent = account.name;
-  document.getElementById('pname').textContent = account.name;
-  document.getElementById('pemail').textContent = account.email;
-  document.getElementById('iname').textContent = account.name;
-  document.getElementById('iemail').textContent = account.email;
-  document.getElementById('icountry').textContent = account.country || 'Haiti';
-  document.getElementById('iphone').textContent = (account.dial || '') + (account.phone || '');
+  const setText = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value == null ? '' : String(value);
+  };
+  const setValue = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.value = value == null ? '' : String(value);
+  };
+
+  setText('welcome', account?.name || 'NVG Member');
+  setText('pname', account?.name || 'NVG Member');
+  setText('pemail', account?.email || '');
+  setText('iname', account?.name || 'NVG Member');
+  setText('iemail', account?.email || '');
+  setText('icountry', account?.country || 'Haiti');
+  setText('iphone', (account?.dial || '') + (account?.phone || ''));
+
   const personalCode = account.referral_code || ('NVG-' + simpleHash(account.email || account.name));
   account.referral_code = personalCode;
-  document.getElementById('refCode').value = personalCode;
+  setValue('refCode', personalCode);
   const inviteUrl = new URL(window.location.href);
   inviteUrl.searchParams.set('ref', personalCode);
-  document.getElementById('refLink').value = inviteUrl.toString();
-  refreshTeamStats();
-  if (isAdminUser()) refreshAdminStats();
+  setValue('refLink', inviteUrl.toString());
 
-  // Admin Access Control for misterabout2@gmail.com
   const adminCard = document.getElementById('adminProfileCard');
   const adminBadge = document.getElementById('adminBadgePill');
   const roleBadge = document.getElementById('profileRoleBadge');
+  const admin = isAdminUser();
+  if (adminCard) adminCard.classList.toggle('hidden', !admin);
+  if (adminBadge) adminBadge.classList.toggle('hidden', !admin);
+  if (roleBadge) roleBadge.innerHTML = admin
+    ? '<span class="badge-status badge-ok">👑 OWNER / ADMINISTRATOR</span>'
+    : '<span class="tag">VERIFIED MEMBER</span>';
 
-  if (isAdminUser()) {
-    adminCard.classList.remove('hidden');
-    adminBadge.classList.remove('hidden');
-    roleBadge.innerHTML = '<span class="badge-status badge-ok">👑 OWNER / ADMINISTRATOR</span>';
-  } else {
-    adminCard.classList.add('hidden');
-    adminBadge.classList.add('hidden');
-    roleBadge.innerHTML = '<span class="tag">VERIFIED MEMBER</span>';
+  // Load secondary panels independently so a broken widget/API cannot undo login.
+  const tasks = [
+    ['team stats', () => refreshTeamStats()],
+    ['admin stats', () => { if (admin) refreshAdminStats(); }],
+    ['saved settings', () => loadSavedSettings()],
+    ['wallet display', () => updateWalletUI()],
+    ['account summary', () => loadAccountSummary()],
+    ['announcements', () => loadAnnouncements()],
+    ['market', () => loadMarket()],
+    ['user role', () => refreshCurrentUserRole()]
+  ];
+  for (const [name, run] of tasks) {
+    try {
+      const result = run();
+      if (result && typeof result.catch === 'function') {
+        result.catch(error => console.warn('NVG ' + name + ' load failed:', error));
+      }
+    } catch (error) {
+      console.warn('NVG ' + name + ' load failed:', error);
+    }
   }
-
-  loadSavedSettings();
-  updateWalletUI();
-  loadAccountSummary();
-  loadAnnouncements();
-  loadMarket();
-  refreshCurrentUserRole();
 }
 
 async function logout() {
