@@ -2860,7 +2860,29 @@ async function loadGrandWallet() {
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || 'Pa kapab chaje Grand Wallet.');
-    const money = n => '
+    const money = value => '$' + Number(value || 0).toFixed(2);
+    const totals = data.totals || {};
+    const setText = (id, value) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = value;
+    };
+    setText('gwRecorded', money(totals.recordedUsd));
+    setText('gwVerified', money(totals.verifiedUsd));
+    setText('gwBatchTotal', money(totals.batchUsd));
+    const entries = Array.isArray(data.treasury) ? data.treasury : [];
+    box.innerHTML = entries.length ? entries.map(entry =>
+      '<div class="card" style="margin-top:10px;padding:12px"><b>' + money(entry.amount_usd) + '</b> — ' + escapeHtml(entry.reference || '') +
+      '<div class="notice">Estati: ' + (entry.verified_at ? 'VERIFYE' : 'POKO VERIFYE') + ' · ' + (entry.created_at ? new Date(entry.created_at).toLocaleString() : '—') + '</div>' +
+      (entry.proof_url ? '<a href="' + escapeHtml(entry.proof_url) + '" target="_blank" rel="noopener">Gade prèv</a>' : '') +
+      (entry.notes ? '<div>' + escapeHtml(entry.notes) + '</div>' : '') + '</div>'
+    ).join('') : '<p class="notice">Pa gen antre nan Grand Wallet ankò.</p>';
+    setText('gwStatus', 'Chajman fini. Antre ki poko verifye yo pa disponib pou distribisyon.');
+  } catch (error) {
+    box.innerHTML = '<p class="notice">⚠️ ' + escapeHtml(error.message || 'Erè') + '</p>';
+  }
+}
+
+async function loadAdminUsers() {
   const list = document.getElementById('adminUsersList');
   const count = document.getElementById('adminUserCount');
   if (!list || !isAdminUser() || !supabaseReady || !supabaseClient) return;
@@ -2870,11 +2892,11 @@ async function loadGrandWallet() {
     const session = await getCurrentAuthSession();
     const response = await fetch(PAYMENT_API_BASE + '/api/admin/users' + (search ? '?search=' + encodeURIComponent(search) : ''), {
       method: 'GET',
-      headers: { 'Authorization': 'Bearer ' + session.access_token, 'Accept': 'application/json' }
+      headers: { Authorization: 'Bearer ' + session.access_token, Accept: 'application/json' }
     });
-    const payload = await response.json();
+    const payload = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(payload.error || 'Sèvè a pa kapab chaje lis itilizatè yo.');
-    const users = payload.users || [];
+    const users = Array.isArray(payload.users) ? payload.users : [];
     if (count) count.textContent = users.length + (users.length === 1 ? ' user' : ' users');
     if (!users.length) {
       list.innerHTML = '<p class="notice">Pa jwenn okenn itilizatè.</p>';
@@ -2882,22 +2904,20 @@ async function loadGrandWallet() {
     }
     list.innerHTML = users.map(user => {
       const isSelf = user.user_id === account.id;
-      const role = user.is_admin
-        ? '<span class="badge-status badge-ok">👑 ADMIN</span>'
-        : '<span class="tag">MEMBER</span>';
+      const role = user.is_admin ? '<span class="badge-status badge-ok">👑 ADMIN</span>' : '<span class="tag">MEMBER</span>';
       const action = isSelf
         ? '<span class="notice">Kont ou</span>'
-        : '<button class="btn '+(user.is_admin?'dark':'goldbtn')+'" style="width:auto;padding:9px 12px" onclick="setUserAdminRole(\''+user.user_id+'\','+(!user.is_admin)+')">'+(user.is_admin?'Retire Admin':'Mete Admin')+'</button>';
+        : '<button class="btn ' + (user.is_admin ? 'dark' : 'goldbtn') + '" style="width:auto;padding:9px 12px" onclick="setUserAdminRole(\'' + escapeHtml(user.user_id) + '\',' + (!user.is_admin) + ')">' + (user.is_admin ? 'Retire Admin' : 'Mete Admin') + '</button>';
       const joined = user.created_at ? new Date(user.created_at).toLocaleDateString() : '—';
-      return '<div class="card" style="margin:10px 0;padding:14px;border:1px solid rgba(255,255,255,.12)">'+
-        '<div class="row" style="justify-content:space-between;align-items:center"><b>'+escapeHtml(user.full_name || 'San non')+'</b>'+role+'</div>'+
-        '<div style="margin-top:8px;overflow-wrap:anywhere"><small class="muted">Email:</small> '+escapeHtml(user.email || '—')+'</div>'+
-        '<div><small class="muted">Telefòn:</small> '+escapeHtml(user.phone || '—')+'</div>'+
-        '<div><small class="muted">Enskri:</small> '+escapeHtml(joined)+'</div>'+
-        '<div style="margin-top:10px">'+action+'</div></div>';
+      return '<div class="card" style="margin:10px 0;padding:14px;border:1px solid rgba(255,255,255,.12)">' +
+        '<div class="row" style="justify-content:space-between;align-items:center"><b>' + escapeHtml(user.full_name || 'San non') + '</b>' + role + '</div>' +
+        '<div style="margin-top:8px;overflow-wrap:anywhere"><small class="muted">Email:</small> ' + escapeHtml(user.email || '—') + '</div>' +
+        '<div><small class="muted">Telefòn:</small> ' + escapeHtml(user.phone || '—') + '</div>' +
+        '<div><small class="muted">Enskri:</small> ' + escapeHtml(joined) + '</div>' +
+        '<div style="margin-top:10px">' + action + '</div></div>';
     }).join('');
   } catch (error) {
-    list.innerHTML = '<p class="notice">⚠️ Pa kapab chaje itilizatè yo: '+escapeHtml(error.message || 'Erè')+'</p>';
+    list.innerHTML = '<p class="notice">⚠️ Pa kapab chaje lis itilizatè yo: ' + escapeHtml(error.message || 'Erè') + '</p>';
   }
 }
 
@@ -3278,7 +3298,6 @@ function applyLanguage() {
       create_pass_lbl: 'Code Secret (Min 6 caractères)',
       confirm_pass_lbl: 'Confirmer le Code Secret',
       create_btn: 'CRÉER UN COMPTE'
-    }
     },
     ht: {login_tab:'Konekte',register_tab:'Kreye Kont',email_lbl:'Adrès Imèl',email_lbl2:'Adrès Imèl',pass_lbl:'Kòd Sekrè / Modpas',login_btn:'KONEKTE NAN KONT',login_note:'Konekte ak kont NVG ou.',fullname_lbl:'Non Konplè',country_lbl:'Peyi',phone_lbl:'Nimewo WhatsApp oswa Telegram',ref_lbl:'Kòd Referans (Opsyonèl)',create_pass_lbl:'Kòd Sekrè (Min 6 karaktè)',confirm_pass_lbl:'Konfime Kòd Sekrè',create_btn:'KREYE KONT'},
     es: {login_tab:'Iniciar sesión',register_tab:'Crear cuenta',email_lbl:'Correo electrónico',email_lbl2:'Correo electrónico',pass_lbl:'Código secreto / Contraseña',login_btn:'INICIAR SESIÓN',login_note:'Inicia sesión con tu cuenta NVG.',fullname_lbl:'Nombre completo',country_lbl:'País',phone_lbl:'Número de WhatsApp o Telegram',ref_lbl:'Código de referido (Opcional)',create_pass_lbl:'Código secreto (mín. 6 caracteres)',confirm_pass_lbl:'Confirmar código secreto',create_btn:'CREAR CUENTA'},
@@ -3315,22 +3334,7 @@ window.addEventListener('DOMContentLoaded', () => {
   setTimeout(() => { if (isAdminUser()) loadGrandWallet(); }, 1200);
   try { localStorage.removeItem('nvg_active_session'); } catch (e) {}
 });
-+ Number(n || 0).toFixed(2);
-    document.getElementById('gwRecorded').textContent = money(data.totals?.recordedUsd);
-    document.getElementById('gwVerified').textContent = money(data.totals?.verifiedUsd);
-    document.getElementById('gwBatchTotal').textContent = money(data.totals?.batchUsd);
-    const entries = data.treasury || [];
-    box.innerHTML = entries.length ? entries.map(e =>
-      '<div class="card" style="margin-top:10px;padding:12px"><b>'+money(e.amount_usd)+'</b> — '+escapeHtml(e.reference)+
-      '<div class="notice">Estati: '+(e.verified_at?'VERIFYE':'POKO VERIFYE')+' · '+new Date(e.created_at).toLocaleString()+'</div>'+
-      (e.proof_url?'<a href="'+escapeHtml(e.proof_url)+'" target="_blank" rel="noopener">Gade prèv</a>':'')+
-      (e.notes?'<div>'+escapeHtml(e.notes)+'</div>':'')+'</div>'
-    ).join('') : '<p class="notice">Pa gen antre nan Grand Wallet ankò.</p>';
-    document.getElementById('gwStatus').textContent = 'Chajman fini. Antre ki poko verifye yo pa disponib pou distribisyon.';
-  } catch (error) {
-    box.innerHTML = '<p class="notice">⚠️ '+escapeHtml(error.message || 'Erè')+'</p>';
-  }
-}
+
 async function saveGrandWalletEntry() {
   if (!isAdminUser()) return showToast('Aksè sa a rezève pou admin.', 'error');
   const amount = Number(document.getElementById('gwAmount').value);
